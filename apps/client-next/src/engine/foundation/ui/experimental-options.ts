@@ -438,6 +438,11 @@ export interface ExperimentalOptions {
 	readonly sroMacro: boolean;
 	// Port-only, custom: inspect and reorder the Macro skill grids.
 	readonly macroSkillEditor: boolean;
+	// Port-only, custom (#5934): two toggles on the Skill window's mastery
+	// board that keep spending skill points on the open mastery, or on the
+	// next learnable skill in it, while the window stays open. Off by
+	// default; the native client has no such automation.
+	readonly autoLevelTraining: boolean;
 	readonly flexibleGameWindows: boolean;
 	readonly macroHuntDropdowns: boolean;
 	readonly unifiedPotionRecovery: boolean;
@@ -607,6 +612,7 @@ export function experimentalOptions( value: unknown = null ): ExperimentalOption
 		setBonusTooltip: enabled( "setBonusTooltip" ),
 		sroMacro: record.sroMacro !== false,
 		macroSkillEditor: enabled( "macroSkillEditor" ),
+		autoLevelTraining: enabled( "autoLevelTraining" ),
 		flexibleGameWindows: enabled( "flexibleGameWindows" ),
 		macroHuntDropdowns: enabled( "macroHuntDropdowns" ),
 		unifiedPotionRecovery: enabled( "unifiedPotionRecovery" ),

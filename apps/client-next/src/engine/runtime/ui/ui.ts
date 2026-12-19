@@ -363,6 +363,8 @@ import { createCosHud } from "./hud/cos-hud";
 import { createMallUseHud } from "./hud/mall-use-hud";
 import { isMallUseConfirmItem } from "@/engine/foundation/gameplay/mall-use";
 import { caravanHireLeadRequest, caravanHireOpenRequest, createCaravanHireHud } from "./hud/caravan-hire-hud";
+import { buildAutoLevelContext, createAutoLevelHud } from "./hud/auto-level-hud";
+import { drawAutoLevelToggles } from "./hud/auto-level-window";
 import { createFellowLoadoutHud } from "./hud/fellow-loadout-hud";
 import { drawFellowLoadout, drawFellowOpenButton } from "./hud/fellow-loadout-window";
 import { type CaravanHirePaint, drawCaravanHire } from "./hud/caravan-hire-window";
@@ -4947,6 +4949,36 @@ export function createUi( ports: UiPorts ) {
 	let arenaPage = 0, arenaPageKey = "", arenaHiddenID = "";
 	// The caravan hire window's filter, page and pending hire (port-only).
 	const caravanHireHud = createCaravanHireHud();
+	const autoLevelHud = createAutoLevelHud();
+	/*
+	================
+	autoLevelNextSkill
+
+	Auto Skill's own lookup (#5934): walks the open mastery's slot grid in
+	the same order the board draws it (skillUi.groups, by row, 8 columns)
+	and returns the first id SkillSlot_Resolve still calls "learn", or null
+	once nothing is left. ui.ts owns skill-slot.ts, so this stays here
+	rather than in auto-level-hud.ts.
+	================
+	*/
+	function autoLevelNextSkill( view: UiView, hudData: ReturnType<typeof hud.data>, mastery: number ): number | null {
+		const progression = view.gameplay?.progression;
+		if ( !hudData || !progression || !mastery ) return null;
+		const learned = skillTraining.read( view.gameplay?.skillCatalog, view.gameplay?.skills ),
+			groups = hudData.skillUi.groups.filter( g => g.mastery === mastery ).sort( ( a, b ) => a.row - b.row );
+		for ( const group of groups ) {
+			for ( let column = 0; column < 8; column++ ) {
+				const slot = SkillSlot_Resolve( {
+					candidates: hudData.skillUi.slots[mastery + ":" + group.row + ":" + column] ?? [],
+					training: learned,
+					masteries: progression.masteries,
+					progression
+				} );
+				if ( slot.button.kind === "learn" ) return slot.button.skill.id;
+			}
+		}
+		return null;
+	}
 	const fellowLoadoutHud = createFellowLoadoutHud();
 	const arenaDiscard = { chestID: "" };
 	/*
@@ -6860,7 +6892,8 @@ export function createUi( ports: UiPorts ) {
 			planner.open( { mode: PRACTICE_SKILL, id: Number( id.slice( 12 ) ) }, view, hud.data() );
 		} else if ( id.startsWith( "skill-confirm-" ) ) {
 			planner.control( id, view, hud.data() );
-		} else if ( id === "quest-details-close" ) questDetails = false;
+		} else if ( id === "mastery-auto-toggle" || id === "skill-auto-toggle" ) autoLevelHud.toggle( id );
+		else if ( id === "quest-details-close" ) questDetails = false;
 		else if ( id.startsWith( "quest-info-" ) ) questInfo.press( id );
 		else if ( id === "quest-detail-up" || id === "quest-detail-down" ) {
 			questDetailScroll = Math.max(
@@ -12822,6 +12855,13 @@ export function createUi( ports: UiPorts ) {
 				windowPlacement.forget( "window-drag:Training" );
 			}
 			if ( planner.read() && planner.step( next, now, panel === "Skills", hud.data() ) ) dirty = true;
+			if ( panel !== "Skills" ) autoLevelHud.reset();
+			else if ( experimental.state().saved.autoLevelTraining ) {
+				autoLevelHud.tick(
+					now,
+					buildAutoLevelContext( next, hud.data(), selectedMastery, planner, autoLevelNextSkill( next, hud.data(), selectedMastery ) )
+				);
+			}
 			if (
 				view?.hoveredEntity !== next.hoveredEntity || view?.dropNamesHeld !== next.dropNamesHeld ||
 				view?.blindHeld !== next.blindHeld
@@ -18655,6 +18695,9 @@ Keep retail arrow end-caps unscaled; widen only the middle rail.
 						mastery = available.find( m => m.id === selectedMastery ),
 						level = masteries.find( m => m.id === selectedMastery )?.level ?? 0;
 					authoredImage( board.GDR_SKILLBOARD_MASTERYBOARD!, bx, by );
+					if ( mastery && experimental.state().saved.autoLevelTraining ) {
+						drawAutoLevelToggles( { rect, label, pushControl: c => controls.push( c ) }, autoLevelHud, bx, by );
+					}
 					if ( mastery ) {
 						authoredText(
 							board.GDR_SKILLBOARD_MASTERYNAME!,

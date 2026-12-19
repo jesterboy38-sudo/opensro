@@ -438,6 +438,8 @@
     "src/engine/runtime/ui/hud/sro-macro-window.ts": "src/engine/runtime/ui/ui.ts",
     "src/engine/runtime/ui/hud/caravan-hire-hud.ts": "src/engine/runtime/ui/ui.ts",
     "src/engine/runtime/ui/hud/caravan-hire-window.ts": "src/engine/runtime/ui/ui.ts",
+    "src/engine/runtime/ui/hud/auto-level-hud.ts": "src/engine/runtime/ui/ui.ts",
+    "src/engine/runtime/ui/hud/auto-level-window.ts": "src/engine/runtime/ui/ui.ts",
     "src/engine/runtime/ui/hud/fellow-loadout-hud.ts": "src/engine/runtime/ui/ui.ts",
     "src/engine/runtime/ui/hud/fellow-loadout-window.ts": "src/engine/runtime/ui/ui.ts",
     "src/engine/runtime/ui/hud/exchange-window.ts": "src/engine/runtime/ui/ui.ts",

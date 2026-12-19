@@ -776,6 +776,15 @@ export const EXPERIMENTAL_TABS = [
 					description: "Return when fewer than 10 arrows or bolts remain.",
 					help: "Use a return scroll below 10 matching arrows or bolts.",
 					origin: "custom"
+				},
+				{
+					key: "autoLevelTraining",
+					id: "experimental-auto-level-training",
+					label: "Skill window: Auto Mastery / Auto Skill",
+					description: "Two toggles on the mastery board that keep training.",
+					help:
+						"Adds Auto Mastery and Auto Skill checkboxes to the Skill window's mastery board. While checked, each repeats its own single training click about four times a second, for as long as the window stays open, until skill points or the character-level cap stop it.",
+					origin: "custom"
 				}
 			]
 		} ]
