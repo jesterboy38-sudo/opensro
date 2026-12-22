@@ -51,6 +51,8 @@ import { createMall } from "./mall/mall";
 import { createArenaChest, ARENA_CHEST_OPCODE } from "@/engine/foundation/gameplay/arena-chest";
 import { createMarket, MARKET_NOTICE_ARGB, marketEventText } from "@/engine/foundation/gameplay/market";
 import type { MarketRequest } from "@/engine/contracts/market";
+import { createJunkMarket } from "@/engine/foundation/gameplay/junk-market";
+import type { JunkRequest } from "@/engine/contracts/junk-market";
 import { createCompanionRentals } from "./companion-rentals";
 import type { MallPurchase } from "@/engine/foundation/gameplay/item-mall-wire";
 import type { MallSilkList } from "@/engine/contracts/item-mall";
@@ -120,6 +122,7 @@ import type { InventoryItem } from "@/engine/contracts/gameplay";
 import {
 	MALL_BALANCE_CONTROL,
 	MALL_SILK_HISTORY_CONTROL,
+	JUNK_MARKET_CONTROL,
 	MARKET_CONTROL
 } from "@/engine/foundation/gameplay/commerce-controls";
 import { MAX_INVENTORY_SLOT_COUNT } from "@/engine/foundation/gameplay/quickslots";
@@ -171,6 +174,8 @@ export function createInventory(
 	// Port-only, not native (SRO_CONSIGNMENT, #3529): the consignment
 	// market's answers, previewed like the arena's rewards.
 	const market = createMarket( preview );
+	// Port-only, custom (SRO_JUNK_MARKET): Gori's junk market.
+	const junk = createJunkMarket();
 	// The last market event raised as a chat notice (takeMarketNotices).
 	let marketPrinted = 0;
 	const companionRentals = createCompanionRentals();
@@ -943,6 +948,19 @@ escrow; this only sends what the window asked, once its answer is free.
 		},
 		/*
 ================
+requestJunkMarket
+
+One junk market request (port-only, custom, SRO_JUNK_MARKET), once the
+answer before it is in.
+================
+		*/
+		requestJunkMarket( request: JunkRequest, now: number ) {
+			const frame = junk.request( request, now );
+			if ( frame ) send( frame );
+			return frame;
+		},
+		/*
+================
 takeBindingMoves
 ================
 		*/
@@ -1198,6 +1216,7 @@ bootstrap
 			stall = { ...emptyStall( stall.namingSequence ), logSequence: stall.logSequence };
 			mall.reset();
 			market.reset();
+			junk.reset();
 			mallDelivery = null;
 			refusedSort = null;
 			tooltipRefs.clear();
@@ -2460,6 +2479,14 @@ receive
 				}
 				return true;
 			}
+			if ( op === JUNK_MARKET_CONTROL ) {
+				// Contained as the market lane above.
+				const rejected = junk.receiveContained( p );
+				if ( rejected !== null ) {
+					degrade( { code: "junk_market_answer_rejected", message: rejected } );
+				}
+				return true;
+			}
 			// After a timeout the inventory waits for the bootstrap that
 			// resynchronizes it. Frames before it (a resumed transport replays
 			// what it queued while detached, ahead of EnterWorld) are set aside,
@@ -3251,6 +3278,7 @@ step
 			for ( const item of rentalUpdates ) slots.set( item.slot, item );
 			mall.step( now );
 			market.expire( now );
+			junk.expire( now );
 			const active = itemCooldowns.filter( row => now < row.startedAtMs + row.durationMs ),
 				expired = active.length !== itemCooldowns.length;
 			if ( expired ) itemCooldowns = active;
@@ -3317,6 +3345,7 @@ state
 				itemMall: mall.state(),
 				itemMallSilkHistory: mall.silkHistory(),
 				market: marketState(),
+				junk: junk.state(),
 				itemCooldowns,
 				avatarInventory: [ ...avatars.values() ].map( present ),
 				alchemy: alchemy.state(),
@@ -3369,6 +3398,7 @@ clear
 			magicOption.reset();
 			mall.reset();
 			market.reset();
+			junk.reset();
 			arena.clear();
 			mallDelivery = null;
 			refusedSort = null;

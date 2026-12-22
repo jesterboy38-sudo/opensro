@@ -149,6 +149,9 @@ type Deps struct {
 	// Consignment publishes the port-only SRO_CONSIGNMENT market (game/market):
 	// the storage keeper offers it only when the shard runs it; false is native.
 	Consignment bool
+	// JunkMarket publishes the port-only, custom SRO_JUNK_MARKET market
+	// (game/junkmarket): the client offers it in Gori's talk.
+	JunkMarket bool
 	// JobSuitHidesArmor publishes the port-only SRO_JOB_SUIT_HIDES_ARMOR
 	// rule (action/jobsuitarmor.go); false is native.
 	JobSuitHidesArmor bool

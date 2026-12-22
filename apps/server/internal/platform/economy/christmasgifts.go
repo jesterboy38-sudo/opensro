@@ -79,6 +79,7 @@ var giftDoorCategories = map[string]string{
 	// The alchemy window spends a magic stone (the week-two Spirit stone).
 	"alchemy":             "used",
 	"shop-transaction":    "sold",
+	"junk-market-deposit": "sold",
 	"ground-drop":         "dropped",
 	"exchange":            "given",
 	"stall":               "given",

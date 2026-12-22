@@ -713,6 +713,11 @@ func (s *Store) openAndLoadDB(path string) (*sql.DB, *loadedDB, error) {
 		db.Close()
 		return nil, nil, err
 	}
+	// The junk market's tables (port-only, SRO_JUNK_MARKET): additive too.
+	if err := ensureJunkMarket(db); err != nil {
+		db.Close()
+		return nil, nil, err
+	}
 	// The referral tables (#3518) are additive the same way.
 	if err := ensureReferrals(db); err != nil {
 		db.Close()

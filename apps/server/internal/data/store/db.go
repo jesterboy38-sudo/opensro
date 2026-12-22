@@ -109,7 +109,7 @@ CREATE TABLE IF NOT EXISTS beta_silk_progress (
 ) WITHOUT ROWID;
 `
 
-const dbSchema = mallAccountsSchema + mallEarnedSilkSchema + silkHistoryEarnedSchema + betaSilkProgressSchema + marketSchema + accountStorageSchema + fortressSchema + fortressSiegeObjectSchema + allianceSchema + guildWarSchema + fortressItemForgeSchema + uniqueKillsSchema + economyLedgerSchema + economyBucketSchema + itemLedgerSchema + grantDaySchema + referralSchema + nameReservationsSchema + silkHistorySchema + tradeHistorySchema + caravanAgentSchema + caravanEscortDaySchema + activityHonorSchema + guildGPHistorySchema + `
+const dbSchema = mallAccountsSchema + mallEarnedSilkSchema + silkHistoryEarnedSchema + betaSilkProgressSchema + marketSchema + junkMarketSchema + accountStorageSchema + fortressSchema + fortressSiegeObjectSchema + allianceSchema + guildWarSchema + fortressItemForgeSchema + uniqueKillsSchema + economyLedgerSchema + economyBucketSchema + itemLedgerSchema + grantDaySchema + referralSchema + nameReservationsSchema + silkHistorySchema + tradeHistorySchema + caravanAgentSchema + caravanEscortDaySchema + activityHonorSchema + guildGPHistorySchema + `
 CREATE TABLE IF NOT EXISTS meta (
   key   TEXT PRIMARY KEY,
   value TEXT NOT NULL

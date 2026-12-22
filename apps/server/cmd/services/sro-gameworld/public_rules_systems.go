@@ -24,6 +24,7 @@ import (
 	"opensro.online/server/internal/game/dynamicranking"
 	"opensro.online/server/internal/game/enterworld"
 	"opensro.online/server/internal/game/honor"
+	"opensro.online/server/internal/game/junkmarket"
 	"opensro.online/server/internal/game/social/chat"
 	"opensro.online/server/internal/game/social/eventbot"
 	"opensro.online/server/internal/game/tunables"
@@ -221,6 +222,10 @@ func systemsRules(items *action.Runtime, settings *tunables.Settings) []publicst
 			Native: "The original game has no account Market.",
 			Now:    "Marked Magic POP Star, Moon and Sun equipment and eligible Honor rewards can sell once for gold. List from your bag. A buyer can share through personal storage and cannot resell.",
 			Why:    "Hunters can sell spare rewards while cards, vouchers and free supplies stay protected."},
+		{Flag: junkmarket.Env, On: junkmarket.Enabled(os.Getenv(junkmarket.Env)),
+			Native: "Arrows, bolts and common alchemy stones are only worth their shop price.",
+			Now:    "Gori runs a market in them. Hand your junk in at its shop price, or pay gold, for shares whose price climbs as others buy and falls as they cash out. Every payout comes from the players' own gold in the market, less a fee that leaves the game.",
+			Why:    "What players leave on the ground becomes worth picking up, and the fee takes gold out of the game."},
 		{Flag: action.EnvGachaEarnSources, On: action.GachaEarnSourcesFromEnv(),
 			Native: "Gacha Cards come only from the Item Mall.",
 			Now:    "A Styria Clash win and a Capture the Flag capture each pay one Gacha Card, three a day from each, and a Jewel Box exchanged at Santa So-Ok can hold one; cards from events, attendance and Unique pickups bind to the recipient. Redeem tickets at Gori and check the prize tooltip for Market eligibility.",

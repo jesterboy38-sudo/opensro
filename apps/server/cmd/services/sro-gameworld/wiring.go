@@ -530,6 +530,10 @@ func newGameWorldApplication(
 	// The consignment market's in-game window (#3529; port-only, not
 	// native, SRO_CONSIGNMENT): the desk the website's routes use.
 	wireGameMarket(gameplay, ts.Hub, authority.store, ownedShard.ID)
+	// Port-only, custom (SRO_JUNK_MARKET): wiring_junkmarket.go.
+	if err := wireJunkMarket(gameplay, authority.store, ownedShard.ID); err != nil {
+		return nil, err
+	}
 	// A finished Halloween window's boxes leave characters who never
 	// enter again, before admission opens (#3587).
 	sweepExpiredHalloweenBoxes(authority.store, gameplay.items)

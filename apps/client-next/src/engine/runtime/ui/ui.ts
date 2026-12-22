@@ -696,7 +696,9 @@ import { drawUnifiedPotion } from "./hud/unified-potion-window";
 import { drawSroMacro, type MacroDrag, type MacroPaint, macroPotionStock } from "./hud/sro-macro-window";
 import { drawV1696Macro } from "./hud/v1696-macro-window";
 import { createMarketHud, MARKET_BAG_FIRST_SLOT, MARKET_HOTKEY_VK } from "./hud/market-hud";
-import { drawMarketWindow, type MarketPaint } from "./hud/market-window";
+import { drawMarketWindow, marketPaintOf, marketViewOf } from "./hud/market-window";
+import { createJunkMarketHud } from "./hud/junk-market-hud";
+import { drawJunkMarketWindow } from "./hud/junk-market-window";
 import { uniqueRankLines } from "@/engine/foundation/gameplay/unique-rank";
 import { uniqueStatusAlertText } from "@/engine/foundation/gameplay/unique-status";
 import type { UniqueStatusFlip, UniqueStatusTab } from "@/engine/foundation/gameplay/unique-status";
@@ -2165,6 +2167,7 @@ export function createUi( ports: UiPorts ) {
 	}
 	// Port-only, not native (SRO_CONSIGNMENT, #3529): the consignment market.
 	const marketHud = createMarketHud();
+	const junkHud = createJunkMarketHud();
 	const guildManagerHud = createGuildManagerHud();
 	const guildNoticeHud = createGuildNoticeHud();
 	const magicOptionHud = createMagicOptionHud();
@@ -4978,6 +4981,11 @@ export function createUi( ports: UiPorts ) {
 			return;
 		}
 		if ( id.startsWith( "market-" ) && activateMarket( id ) ) return;
+		if ( junkHud.click( id, view?.gameplay, uiNow, sendGameplay ) ) {
+			if ( id === "junk-open" ) npcPanel.hide();
+			dirty = true;
+			return;
+		}
 		if ( id === "arena-prev" || id === "arena-next" ) {
 			arenaPage = Math.max(
 				0,
@@ -10434,6 +10442,10 @@ export function createUi( ports: UiPorts ) {
 				activateMarket( marketHud.state().dialog ? "market-dialog-cancel" : "market-close" );
 				return;
 			}
+			if ( event.kind === "key" && event.code === "Escape" && junkHud.escape() ) {
+				dirty = true;
+				return;
+			}
 			if ( event.kind === "drag" && event.id === "quest-list-drag" && view ) {
 				// The window's own placement frame keeps the dragged
 				// origin (hud/window-placement), as the other window
@@ -12140,6 +12152,8 @@ export function createUi( ports: UiPorts ) {
 					if ( key === "hp" || key === "mp" ) setAutoPotionPercent( key, percent );
 				} else if ( event.id.startsWith( "market-" ) && marketHud.edit( event.id, event.value ) ) {
 					// Port-only (#3529): the market's search, price and offer fields.
+				} else if ( junkHud.edit( event.id, event.value ) ) {
+					// Port-only (SRO_JUNK_MARKET): the junk market's amounts.
 				} else if ( event.id === "blocking-name" && blockDialog === "add" ) {
 					blockInput = event.value.slice( 0, 13 );
 				} else if ( event.id === "pet-name" && petNameDialog?.phase === "input" ) {
@@ -13549,6 +13563,7 @@ export function createUi( ports: UiPorts ) {
 				sendMarket( marketHud.observe( next.gameplay?.market, uiNow ) );
 				if ( marketHud.state() !== before ) dirty = true;
 			}
+			if ( junkHud.step( next.gameplay, phase === "world", uiNow, sendGameplay ) ) dirty = true;
 			if ( phase !== "world" ) cosHud.reset();
 			else if (
 				cosHud.reconcile(
@@ -19295,30 +19310,12 @@ Keep retail arrow end-caps unscaled; widen only the middle rail.
 					endWindow( admission, "composite-item" );
 				}
 				if ( marketHud.isOpen() && game ) {
-					// The window draws with this module's frame primitives.
-					const marketPaint: MarketPaint = {
-						beginWindow: frame => frameDraw.beginWindow( frame ),
-						endWindow: ( frame, mark, owner ) => frameDraw.endWindow( frame, mark, owner ),
-						windowOrigin: ( frame, spec ) => frameDraw.windowOrigin( frame, spec ),
-						windowBox: ( frame, spec ) => frameDraw.windowBox( frame, spec ),
-						closeButton: ( frame, x, y, id ) => frameDraw.closeButton( frame, x, y, id ),
-						button: ( frame, spec ) => frameDraw.button( frame, spec ),
-						rect: ( frame, spec ) => frameDraw.rect( frame, spec ),
-						comboBox: ( frame, spec ) => frameDraw.comboBox( frame, spec ),
-						image: ( frame, spec ) => frameDraw.image( frame, spec ),
-						nativeItem: ( frame, spec ) => frameDraw.nativeItem( frame, itemSlots, spec )
-					};
-					drawMarketWindow( drawFrame, marketPaint, {
-						hud: marketHud.state(),
-						market: game.market,
-						bag: game.inventory,
-						gold: Number( game.progression?.gold ?? 0 ),
-						localName: game.social?.localName ?? next.session?.character ?? "",
-						// A listing's end is the server's wall clock.
-						now: Date.now(),
-						focus,
-						caretVisible
-					} );
+					const localName = game.social?.localName ?? next.session?.character ?? "";
+					const marketView = marketViewOf( marketHud.state(), game, localName, { focus, caretVisible } );
+					drawMarketWindow( drawFrame, marketPaintOf( frameDraw, itemSlots ), marketView );
+				}
+				if ( junkHud.isOpen() && game ) {
+					drawJunkMarketWindow( drawFrame, frameDraw, { hud: junkHud.state(), game, focus, caretVisible } );
 				}
 				const macroHud = sroMacroHud.state();
 				if ( macroHud.window !== "none" && game?.sroMacro ) {
@@ -20617,6 +20614,7 @@ Keep retail arrow end-caps unscaled; widen only the middle rail.
 						canMagicOption: !!(capabilities & AVATAR_MAGIC_OPTION_FUNCTION),
 						canGacha: !!(capabilities & GACHA_FUNCTION),
 						canGachaOperator: !!(capabilities & GACHA_OPERATOR_FUNCTION),
+						canJunkMarket: !!(capabilities & GACHA_OPERATOR_FUNCTION) && game.junkMarket === true,
 						canEventExchange: !!(capabilities & EVENT_EXCHANGE_FUNCTION),
 						canWithdrawSkill: !!(capabilities & 0x200),
 						// 5D9100 lists the guild set ahead of the job menu.

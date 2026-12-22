@@ -85,6 +85,7 @@ type bootstrapSuccessView struct {
 	FastDenReturn           bool                     `json:"fastDenReturn,omitempty"`
 	TradeTiers              bool                     `json:"tradeTiers,omitempty"`
 	Consignment             bool                     `json:"consignment,omitempty"`
+	JunkMarket              bool                     `json:"junkMarket,omitempty"`
 	JobSuitHidesArmor       bool                     `json:"jobSuitHidesArmor,omitempty"`
 	FellowRiding            bool                     `json:"fellowRiding,omitempty"`
 	FellowLoadout           bool                     `json:"fellowLoadoutRule,omitempty"`
@@ -201,6 +202,7 @@ type bootstrapBlobSuccessView struct {
 	FastDenReturn           bool                     `json:"fastDenReturn,omitempty"`
 	TradeTiers              bool                     `json:"tradeTiers,omitempty"`
 	Consignment             bool                     `json:"consignment,omitempty"`
+	JunkMarket              bool                     `json:"junkMarket,omitempty"`
 	JobSuitHidesArmor       bool                     `json:"jobSuitHidesArmor,omitempty"`
 	FellowRiding            bool                     `json:"fellowRiding,omitempty"`
 	FellowLoadout           bool                     `json:"fellowLoadoutRule,omitempty"`
@@ -274,6 +276,7 @@ type bootstrapReferenceBlobSuccessView struct {
 	FastDenReturn           bool                     `json:"fastDenReturn,omitempty"`
 	TradeTiers              bool                     `json:"tradeTiers,omitempty"`
 	Consignment             bool                     `json:"consignment,omitempty"`
+	JunkMarket              bool                     `json:"junkMarket,omitempty"`
 	JobSuitHidesArmor       bool                     `json:"jobSuitHidesArmor,omitempty"`
 	FellowRiding            bool                     `json:"fellowRiding,omitempty"`
 	FellowLoadout           bool                     `json:"fellowLoadoutRule,omitempty"`
@@ -375,6 +378,7 @@ func (r *BootstrapResult) blobView() any {
 		FastDenReturn:             r.FastDenReturn,
 		TradeTiers:                r.TradeTiers,
 		Consignment:               r.Consignment,
+		JunkMarket:                r.JunkMarket,
 		JobSuitHidesArmor:         r.JobSuitHidesArmor,
 		FellowRiding:              r.FellowRiding,
 		FellowLoadout:             r.FellowLoadout,
@@ -465,6 +469,7 @@ func (r *BootstrapResult) referenceBlobView() any {
 		FastDenReturn:             r.FastDenReturn,
 		TradeTiers:                r.TradeTiers,
 		Consignment:               r.Consignment,
+		JunkMarket:                r.JunkMarket,
 		JobSuitHidesArmor:         r.JobSuitHidesArmor,
 		FellowRiding:              r.FellowRiding,
 		FellowLoadout:             r.FellowLoadout,
@@ -589,6 +594,7 @@ func (r *BootstrapResult) MarshalJSON() ([]byte, error) {
 		FastDenReturn:             r.FastDenReturn,
 		TradeTiers:                r.TradeTiers,
 		Consignment:               r.Consignment,
+		JunkMarket:                r.JunkMarket,
 		JobSuitHidesArmor:         r.JobSuitHidesArmor,
 		FellowRiding:              r.FellowRiding,
 		FellowLoadout:             r.FellowLoadout,

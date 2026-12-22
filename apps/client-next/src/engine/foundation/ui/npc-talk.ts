@@ -219,6 +219,8 @@ export interface NpcTalkInput {
 	readonly canGacha?: boolean;
 	// canGachaOperator is row 0x28 (5D9750, mask 0x20000): Gori's voucher exchange.
 	readonly canGachaOperator?: boolean;
+	// Port-only, custom (SRO_JUNK_MARKET): Gori's junk market row.
+	readonly canJunkMarket?: boolean;
 	// canEventExchange is row 0x15 (5D9100 tests capability 0x40000 at
 	// 5D96BD and appends it at 5D96CF, right before row 0x16): the
 	// Christmas socks-for-a-gift exchange row (5D6A50 case 0x15).
@@ -452,6 +454,7 @@ export function npcTalkLayout( input: NpcTalkInput ) {
 					...(input.canGachaOperator ?
 						[ { id: "gacha-exchange", label: copy( "SN_TALK_CH_GACHA_OPERATOR_2" ) } ] :
 						[]),
+					...(input.canJunkMarket ? [ { id: "junk-open", label: "Junk market" } ] : []),
 					// 5D3630 appends the flag-war row after the service menu.
 					...(input.flagWarMode === 1 ?
 						[ { id: "npc-flagwar", label: copy( "UIIT_MSG_FLAGWAR_GAME_JOIN_REQ" ) } ] :

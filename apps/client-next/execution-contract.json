@@ -3441,6 +3441,13 @@
 			]
 		},
 		{
+			"consumer": "src/engine/runtime/ui/hud/junk-market-window.ts",
+			"provider": "src/engine/runtime/ui/text/text.ts",
+			"functions": [
+				"run"
+			]
+		},
+		{
 			"consumer": "src/engine/runtime/ui/hud/market-window-pen.ts",
 			"provider": "src/engine/runtime/ui/text/text.ts",
 			"functions": [
@@ -6201,6 +6208,125 @@
 		}
 	],
 	"boundaries": [
+		{
+			"file": "src/engine/runtime/ui/hud/junk-market-window.ts",
+			"expression": "paint.beginWindow",
+			"function": "drawJunkMarketWindow",
+			"kind": "callback",
+			"reason": "junk-market-window.ts calls paint.beginWindow, the frame primitives ui.ts lends the junk market window (JunkPaint, the frameDraw module itself); the flow cannot follow a value lent across the owner boundary."
+		},
+		{
+			"file": "src/engine/runtime/ui/hud/junk-market-window.ts",
+			"expression": "paint.windowOrigin",
+			"function": "drawJunkMarketWindow",
+			"kind": "callback",
+			"reason": "junk-market-window.ts calls paint.windowOrigin, the frame primitives ui.ts lends the junk market window (JunkPaint, the frameDraw module itself); the flow cannot follow a value lent across the owner boundary."
+		},
+		{
+			"file": "src/engine/runtime/ui/hud/junk-market-window.ts",
+			"expression": "paint.windowBox",
+			"function": "drawJunkMarketWindow",
+			"kind": "callback",
+			"reason": "junk-market-window.ts calls paint.windowBox, the frame primitives ui.ts lends the junk market window (JunkPaint, the frameDraw module itself); the flow cannot follow a value lent across the owner boundary."
+		},
+		{
+			"file": "src/engine/runtime/ui/hud/junk-market-window.ts",
+			"expression": "paint.closeButton",
+			"function": "drawJunkMarketWindow",
+			"kind": "callback",
+			"reason": "junk-market-window.ts calls paint.closeButton, the frame primitives ui.ts lends the junk market window (JunkPaint, the frameDraw module itself); the flow cannot follow a value lent across the owner boundary."
+		},
+		{
+			"file": "src/engine/runtime/ui/hud/junk-market-window.ts",
+			"expression": "paint.endWindow",
+			"function": "drawJunkMarketWindow",
+			"kind": "callback",
+			"reason": "junk-market-window.ts calls paint.endWindow, the frame primitives ui.ts lends the junk market window (JunkPaint, the frameDraw module itself); the flow cannot follow a value lent across the owner boundary."
+		},
+		{
+			"file": "src/engine/runtime/ui/hud/junk-market-window.ts",
+			"expression": "pen.paint.rect",
+			"function": "rect",
+			"kind": "callback",
+			"reason": "junk-market-window.ts calls pen.paint.rect, the frame primitives ui.ts lends the junk market window (JunkPaint, the frameDraw module itself); the flow cannot follow a value lent across the owner boundary."
+		},
+		{
+			"file": "src/engine/runtime/ui/hud/junk-market-window.ts",
+			"expression": "pen.paint.rect",
+			"function": "question",
+			"kind": "callback",
+			"reason": "junk-market-window.ts calls pen.paint.rect, the frame primitives ui.ts lends the junk market window (JunkPaint, the frameDraw module itself); the flow cannot follow a value lent across the owner boundary."
+		},
+		{
+			"file": "src/engine/runtime/ui/hud/market-window.ts",
+			"expression": "paint.beginWindow",
+			"function": "beginWindow",
+			"kind": "callback",
+			"reason": "market-window.ts calls paint.beginWindow, the frame primitives ui.ts lends the consignment window (FramePaint, the frameDraw module itself); the flow cannot follow a value lent across the owner boundary."
+		},
+		{
+			"file": "src/engine/runtime/ui/hud/market-window.ts",
+			"expression": "paint.endWindow",
+			"function": "endWindow",
+			"kind": "callback",
+			"reason": "market-window.ts calls paint.endWindow, the frame primitives ui.ts lends the consignment window (FramePaint, the frameDraw module itself); the flow cannot follow a value lent across the owner boundary."
+		},
+		{
+			"file": "src/engine/runtime/ui/hud/market-window.ts",
+			"expression": "paint.windowOrigin",
+			"function": "windowOrigin",
+			"kind": "callback",
+			"reason": "market-window.ts calls paint.windowOrigin, the frame primitives ui.ts lends the consignment window (FramePaint, the frameDraw module itself); the flow cannot follow a value lent across the owner boundary."
+		},
+		{
+			"file": "src/engine/runtime/ui/hud/market-window.ts",
+			"expression": "paint.windowBox",
+			"function": "windowBox",
+			"kind": "callback",
+			"reason": "market-window.ts calls paint.windowBox, the frame primitives ui.ts lends the consignment window (FramePaint, the frameDraw module itself); the flow cannot follow a value lent across the owner boundary."
+		},
+		{
+			"file": "src/engine/runtime/ui/hud/market-window.ts",
+			"expression": "paint.closeButton",
+			"function": "closeButton",
+			"kind": "callback",
+			"reason": "market-window.ts calls paint.closeButton, the frame primitives ui.ts lends the consignment window (FramePaint, the frameDraw module itself); the flow cannot follow a value lent across the owner boundary."
+		},
+		{
+			"file": "src/engine/runtime/ui/hud/market-window.ts",
+			"expression": "paint.button",
+			"function": "button",
+			"kind": "callback",
+			"reason": "market-window.ts calls paint.button, the frame primitives ui.ts lends the consignment window (FramePaint, the frameDraw module itself); the flow cannot follow a value lent across the owner boundary."
+		},
+		{
+			"file": "src/engine/runtime/ui/hud/market-window.ts",
+			"expression": "paint.rect",
+			"function": "rect",
+			"kind": "callback",
+			"reason": "market-window.ts calls paint.rect, the frame primitives ui.ts lends the consignment window (FramePaint, the frameDraw module itself); the flow cannot follow a value lent across the owner boundary."
+		},
+		{
+			"file": "src/engine/runtime/ui/hud/market-window.ts",
+			"expression": "paint.comboBox",
+			"function": "comboBox",
+			"kind": "callback",
+			"reason": "market-window.ts calls paint.comboBox, the frame primitives ui.ts lends the consignment window (FramePaint, the frameDraw module itself); the flow cannot follow a value lent across the owner boundary."
+		},
+		{
+			"file": "src/engine/runtime/ui/hud/market-window.ts",
+			"expression": "paint.image",
+			"function": "image",
+			"kind": "callback",
+			"reason": "market-window.ts calls paint.image, the frame primitives ui.ts lends the consignment window (FramePaint, the frameDraw module itself); the flow cannot follow a value lent across the owner boundary."
+		},
+		{
+			"file": "src/engine/runtime/ui/hud/market-window.ts",
+			"expression": "paint.nativeItem",
+			"function": "nativeItem",
+			"kind": "callback",
+			"reason": "market-window.ts calls paint.nativeItem, the frame primitives ui.ts lends the consignment window (FramePaint, the frameDraw module itself); the flow cannot follow a value lent across the owner boundary."
+		},
 		{
 			"file": "src/engine/runtime/ui/hud/fellow-loadout-window.ts",
 			"expression": "paint.authoredLabeledButton",

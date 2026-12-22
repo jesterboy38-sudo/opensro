@@ -519,6 +519,8 @@ export type GameplayCommand =
 	}
 	// Port-only, not native (SRO_CONSIGNMENT, #3529): one consignment market request.
 	| { readonly kind: "market"; readonly request: import("./market").MarketRequest; }
+	// Port-only, custom (SRO_JUNK_MARKET): one junk market request.
+	| { readonly kind: "junk-market"; readonly request: import("./junk-market").JunkRequest; }
 	| { readonly kind: "shop-open"; readonly gid: number; }
 	| { readonly kind: "shop-buy"; readonly tab: number; readonly slot: number; readonly quantity: number; }
 	| { readonly kind: "shop-sell"; readonly disposal?: string; readonly slot: number; readonly quantity: number; }
@@ -1101,6 +1103,8 @@ export interface GameplayState extends MoverPublication {
 	readonly itemMallSilkHistory?: import("./item-mall").MallSilkHistoryState;
 	// Port-only, not native (SRO_CONSIGNMENT, #3529): the consignment market's view.
 	readonly market?: import("./market").MarketState;
+	// Port-only, custom (SRO_JUNK_MARKET): the junk market's view.
+	readonly junk?: import("./junk-market").JunkMarketState;
 	readonly betaPlayers?: readonly BetaMapPlayer[];
 	// Job war (port-only, not native): the caravan Behemoth's map position.
 	readonly jobWar?: readonly BetaMapPlayer[];
@@ -1253,6 +1257,9 @@ export interface GameplayState extends MoverPublication {
 	// The server's port-only SRO_CONSIGNMENT market, published at world entry:
 	// the storage keeper's menu offers it (market-window.ts); absent is off.
 	readonly consignment?: boolean;
+	// The server's port-only, custom SRO_JUNK_MARKET, published at world
+	// entry: Gori's menu offers it (junk-market-window.ts); absent is off.
+	readonly junkMarket?: boolean;
 	// The server's port-only SRO_MAIN_MENU, published at world entry: the
 	// Features menu lists Achievements, Changelog and the Event Calendar
 	// (with the Experimental row); absent is off (#4962).

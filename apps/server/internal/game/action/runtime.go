@@ -1357,6 +1357,9 @@ type Runtime struct {
 	// (market.go, game/market.Service; port-only, not native). Nil is
 	// SRO_CONSIGNMENT off: every market request answers "unavailable".
 	Market MarketDesk
+	// JunkMarket is Gori's junk market (junkmarket.go; port-only, custom,
+	// SRO_JUNK_MARKET). Nil is off: every request answers "unavailable".
+	JunkMarket *JunkMarketDesk
 	// RecordCrestChange journals each committed crest change or
 	// staff removal (crestregister.go), beside RecordSilkGrant.
 	RecordCrestChange func(CrestChange)

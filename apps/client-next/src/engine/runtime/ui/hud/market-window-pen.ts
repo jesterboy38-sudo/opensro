@@ -120,34 +120,28 @@ export interface MarketWindowView {
 
 /*
 ================
-Pen
+PenPaint, WindowFocus
 
-The window's painters, bound to its origin.
+The two primitives a framed window's own drawing needs, and what it reads of
+the frame: the focused field and the caret's blink.
 ================
 */
-export type Pen = ReturnType<typeof penOf>;
+export type PenPaint = Pick<MarketPaint, "rect" | "button">;
+export interface WindowFocus {
+	readonly focus: string | null;
+	readonly caretVisible: boolean;
+}
 
 /*
 ================
-penOf
+windowPenOf
+
+What the market's window and the junk market's (junk-market-window.ts) both
+draw with: text, a gilt inset, a button and a typed field.
 ================
 */
-export function penOf(
-	frame: UiAuthoredFrame,
-	frameDraw: MarketPaint,
-	view: MarketWindowView,
-	px: number,
-	py: number
-) {
-	const busy = marketBusy( view.market ), writing = marketWriting( view.market );
-	return {
-		frame,
-		frameDraw,
-		view,
-		px,
-		py,
-		busy,
-		writing,
+export function windowPenOf( frame: UiAuthoredFrame, frameDraw: PenPaint, view: WindowFocus ) {
+	const pen = {
 		/*
 		================
 		text
@@ -184,17 +178,6 @@ export function penOf(
 		},
 		/*
 		================
-		item
-
-		An item slot: the icon, its count and its tooltip control.
-		================
-		*/
-		item( id: string, item: InventoryItem | undefined, r: UiRect, selected = false ) {
-			frameDraw.rect( frame, { r, color: [ 0, 0, 0, .55 ] } );
-			frameDraw.nativeItem( frame, { id, item, r, selected } );
-		},
-		/*
-		================
 		field
 
 		A typed field: its frame, the text, a placeholder while empty, and
@@ -202,7 +185,7 @@ export function penOf(
 		================
 		*/
 		field( id: string, value: string, r: UiRect, placeholder: string, maxLength: number ) {
-			this.panel( r, view.focus === id ? GOLD : EDGE );
+			pen.panel( r, view.focus === id ? GOLD : EDGE );
 			const inner: UiRect = [ r[0] + 6, r[1], r[2] - 12, r[3] ];
 			// The value is drawn 6 px into the frame (inner below).
 			frame.controls.push( {
@@ -214,12 +197,58 @@ export function penOf(
 				maxLength,
 				textInsets: [ 6, 0, 0, 0 ]
 			} );
-			if ( value ) this.text( value, inner );
-			else if ( view.focus !== id ) this.text( placeholder, inner, DIM );
+			if ( value ) pen.text( value, inner );
+			else if ( view.focus !== id ) pen.text( placeholder, inner, DIM );
 			if ( view.focus === id && view.caretVisible ) {
 				const x = inner[0] + Math.min( inner[2], frame.text.run( value ).width );
 				frameDraw.rect( frame, { r: [ x, r[1] + 5, 1, r[3] - 10 ], color: frame.white } );
 			}
+		}
+	};
+	return pen;
+}
+
+/*
+================
+Pen
+
+The window's painters, bound to its origin.
+================
+*/
+export type Pen = ReturnType<typeof penOf>;
+
+/*
+================
+penOf
+================
+*/
+export function penOf(
+	frame: UiAuthoredFrame,
+	frameDraw: MarketPaint,
+	view: MarketWindowView,
+	px: number,
+	py: number
+) {
+	const busy = marketBusy( view.market ), writing = marketWriting( view.market );
+	return {
+		...windowPenOf( frame, frameDraw, view ),
+		frame,
+		frameDraw,
+		view,
+		px,
+		py,
+		busy,
+		writing,
+		/*
+		================
+		item
+
+		An item slot: the icon, its count and its tooltip control.
+		================
+		*/
+		item( id: string, item: InventoryItem | undefined, r: UiRect, selected = false ) {
+			frameDraw.rect( frame, { r, color: [ 0, 0, 0, .55 ] } );
+			frameDraw.nativeItem( frame, { id, item, r, selected } );
 		},
 		/*
 		================

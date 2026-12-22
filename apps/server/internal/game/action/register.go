@@ -91,6 +91,7 @@ func (rt *Runtime) Register(hub *transport.Hub) {
 	rt.registerCrest(hub)
 	rt.registerAmmoReload(hub)
 	rt.registerMarket(hub)
+	rt.registerJunkMarket(hub)
 	hub.Handle(0x7341, rt.hubHandler(hub, rt.HandleBerserk))
 	hub.Handle(0x7495, rt.hubHandler(hub, rt.HandlePortal))
 	hub.Handle(opFortressInteraction, rt.hubHandler(hub, rt.HandleFortressInteraction))
@@ -488,6 +489,9 @@ func sceneLoadingRefusal(opcode uint16) []wire.Frame {
 		// The market window waits on its own lane (extension opcode 20);
 		// an unavailable answer retires its request (market.go).
 		return marketRefusal("", marketRefusedUnavailable).Frames
+	case opJunkMarket:
+		// Gori's market window waits on its own lane (junkmarket.go).
+		return junkRefusal("", junkRefusedUnavailable).Frames
 	case opCrestRegister:
 		// The crest upload waits on its own answer lane (extension
 		// opcode 19); a refused answer retires its pending the way a

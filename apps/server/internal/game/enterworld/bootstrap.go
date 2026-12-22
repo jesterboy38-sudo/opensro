@@ -393,6 +393,7 @@ func buildCharacterProjection(deps *Deps, divisionID string, character *Characte
 		FastDenReturn:           deps.FastDenReturn,
 		TradeTiers:              deps.TradeTiers,
 		Consignment:             deps.Consignment,
+		JunkMarket:              deps.JunkMarket,
 		JobSuitHidesArmor:       deps.JobSuitHidesArmor,
 		FellowRiding:            deps.FellowRiding,
 		FellowLoadout:           deps.FellowLoadout,

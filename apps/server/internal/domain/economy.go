@@ -125,6 +125,11 @@ var economyDoorReasons = map[string]economyDoorReason{
 	// market-proceeds when its lane claims the sale (market_proceeds.go).
 	"market-buy":      {loss: "market_sale"},
 	"market-proceeds": {gain: "market_sale"},
+	// The junk market (port-only, custom, store/junkmarket.go): gold moves
+	// between a character and a stock's pot. A cash-out's fee stays out of
+	// both, and a deposit moves no character's gold.
+	"junk-market-buy":  {loss: "junk_market"},
+	"junk-market-sell": {gain: "junk_market"},
 	// So-Ok Survival Arena gold (port-only, sookarena.go,
 	// sookarena_chest.go): the run's payout, the payout a restart
 	// recovered, and a reward chest's gold. 204,060,000 gold reached the
@@ -383,6 +388,7 @@ var economyReasonKinds = map[string]string{
 	"exchange":             EconomyKindTransfer,
 	"stall_sale":           EconomyKindTransfer,
 	"market_sale":          EconomyKindTransfer,
+	"junk_market":          EconomyKindTransfer,
 	"storage_withdraw":     EconomyKindTransfer,
 	"storage_deposit":      EconomyKindTransfer,
 	"guild_storage":        EconomyKindTransfer,

@@ -343,9 +343,9 @@ TestGiftLossCategory
 func TestGiftLossCategory(t *testing.T) {
 	for door, want := range map[string]string{
 		"item-use": "used", "item-use-rename": "used", "potion-recovery": "used",
-		"shop-transaction": "sold",
-		"ground-drop":      "dropped",
-		"exchange":         "given", "stall": "given", "stall-sale": "given", "market-list": "given",
+		"shop-transaction": "sold", "junk-market-deposit": "sold",
+		"ground-drop": "dropped",
+		"exchange":    "given", "stall": "given", "stall-sale": "given", "market-list": "given",
 		"market-offer": "given", "market-buy": "given", "player-cos-transfer": "given",
 		"storage": "kept", "storage-transfer": "kept", "warehouse": "kept", "guild-storage": "kept",
 		"cos-container-move": "kept", "storage-quest-inventory": "kept", "guild-storage-quest-inventory": "kept",

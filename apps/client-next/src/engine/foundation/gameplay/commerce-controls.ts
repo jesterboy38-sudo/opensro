@@ -46,6 +46,9 @@ export const SKILL_RECALL_CONTROL = 21;
 // not native, #4527): 1 reloads the quiver from the smallest matching
 // bag stack, 0 is the original's lowest bag slot. There is no answer.
 export const AMMO_RELOAD_CONTROL = 22;
+// Gori's junk market, requests and answers (server action/junkmarket.go
+// opJunkMarket; port-only, custom, SRO_JUNK_MARKET).
+export const JUNK_MARKET_CONTROL = 23;
 
 /*
 ================
@@ -56,5 +59,6 @@ export function isWorldControl( opcode: number ): boolean {
 	return opcode === SHOP_CATALOG_CONTROL || opcode === SHOP_INVENTORY_CONTROL ||
 		opcode === SHOP_BUYBACK_CONTROL || opcode === COMMERCE_REFERENCES_CONTROL || opcode === MALL_CATALOG_CONTROL ||
 		opcode === CHAT_HISTORY_CONTROL || opcode === MALL_BALANCE_CONTROL || opcode === MALL_SILK_HISTORY_CONTROL ||
-		opcode === CREST_UPLOAD_CONTROL || opcode === MARKET_CONTROL || opcode === SKILL_RECALL_CONTROL;
+		opcode === CREST_UPLOAD_CONTROL || opcode === MARKET_CONTROL || opcode === SKILL_RECALL_CONTROL ||
+		opcode === JUNK_MARKET_CONTROL;
 }

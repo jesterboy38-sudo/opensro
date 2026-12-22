@@ -119,6 +119,7 @@
 		"item-mall.test.mjs",
 		"item-tooltip-magic.test.mjs",
 		"job-alias-window.test.mjs",
+		"junk-market-window.test.mjs",
 		"label-fit-overlaps.test.mjs",
 		"label-wrap-room.test.mjs",
 		"latin-glyphs.test.mjs",

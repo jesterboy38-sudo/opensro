@@ -940,6 +940,8 @@ export function createGameplay(
 	let tradeTiers = false;
 	// The server's port-only consignment market (consignment).
 	let consignment = false;
+	// The server's port-only, custom junk market (junkMarket).
+	let junkMarket = false;
 	// The server's port-only Main Menu entries (SRO_MAIN_MENU, #4962).
 	let mainMenu = false;
 	// Port-only, custom: the shard runs the ranked duel queue
@@ -3292,6 +3294,7 @@ next 0x3AC5 status-5 row throw "Unknown academy member status" (#2876).
 			fastDenReturn = (value as { fastDenReturn?: unknown; } | null)?.fastDenReturn === true;
 			tradeTiers = (value as { tradeTiers?: unknown; } | null)?.tradeTiers === true;
 			consignment = (value as { consignment?: unknown; } | null)?.consignment === true;
+			junkMarket = (value as { junkMarket?: unknown; } | null)?.junkMarket === true;
 			mainMenu = (value as { mainMenu?: unknown; } | null)?.mainMenu === true;
 			pvpQueue = (value as { pvpQueue?: unknown; } | null)?.pvpQueue === true;
 			jobSuitHidesArmor = (value as { jobSuitHidesArmor?: unknown; } | null)?.jobSuitHidesArmor === true;
@@ -5736,6 +5739,7 @@ state here before a command can claim a native wire conversation.
 				return inventory.inquireMallSilkHistory( command.period, command.list, now );
 			}
 			if ( command.kind === "market" ) return inventory.requestMarket( command.request, now );
+			if ( command.kind === "junk-market" ) return inventory.requestJunkMarket( command.request, now );
 			if ( command.kind === "shop-open" ) {
 				if (
 					entity?.kind !== "npc" || targeting.state().target !== command.gid ||
@@ -8801,6 +8805,7 @@ The published plane when something changed since the last take, else null.
 				uiTuning,
 				...(tradeTiers ? { tradeTiers } : {}),
 				...(consignment ? { consignment } : {}),
+				...(junkMarket ? { junkMarket } : {}),
 				...(mainMenu ? { mainMenu } : {}),
 				...(pvpQueue ? { pvpQueue } : {}),
 				...(jobSuitHidesArmor ? { jobSuitHidesArmor } : {}),

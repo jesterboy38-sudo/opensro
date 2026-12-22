@@ -23,6 +23,7 @@ market.ts); this file only lays them out (market-hud.ts holds the drafts).
 
 ===========================================================================
 */
+import type { GameplayState } from "@/engine/contracts/gameplay";
 import type { MarketRow } from "@/engine/contracts/market";
 import { nativeImage } from "@/engine/foundation/assets/native-image-path";
 import type { UiQuad, UiRect } from "@/engine/contracts/ui";
@@ -68,7 +69,8 @@ import {
 	RIGHT_LEFT,
 	SILK,
 	STRIPE,
-	WIDTH
+	WIDTH,
+	type WindowFocus
 } from "./market-window-pen";
 import { sideColumn } from "./market-window-side";
 
@@ -173,6 +175,67 @@ const SORT_CAPTIONS: Readonly<Record<(typeof MARKET_SORT_ORDER)[number], string>
 	"price-asc": "Price: low",
 	"price-desc": "Price: high"
 };
+
+/*
+================
+FramePaint
+
+The frame module as ui.ts holds it: the window's primitives, with an item
+slot still asking for the coordinator's slot context.
+================
+*/
+type FramePaint<Slots> = Omit<MarketPaint, "nativeItem"> & {
+	nativeItem(
+		frame: UiAuthoredFrame,
+		slots: Slots,
+		spec: Parameters<MarketPaint["nativeItem"]>[1]
+	): void;
+};
+
+/*
+================
+marketPaintOf
+================
+*/
+export function marketPaintOf<Slots>( paint: FramePaint<Slots>, slots: Slots ): MarketPaint {
+	return {
+		beginWindow: frame => paint.beginWindow( frame ),
+		endWindow: ( frame, mark, owner ) => paint.endWindow( frame, mark, owner ),
+		windowOrigin: ( frame, spec ) => paint.windowOrigin( frame, spec ),
+		windowBox: ( frame, spec ) => paint.windowBox( frame, spec ),
+		closeButton: ( frame, x, y, id ) => paint.closeButton( frame, x, y, id ),
+		button: ( frame, spec ) => paint.button( frame, spec ),
+		rect: ( frame, spec ) => paint.rect( frame, spec ),
+		comboBox: ( frame, spec ) => paint.comboBox( frame, spec ),
+		image: ( frame, spec ) => paint.image( frame, spec ),
+		nativeItem: ( frame, spec ) => paint.nativeItem( frame, slots, spec )
+	};
+}
+
+/*
+================
+marketViewOf
+
+What a frame of the window reads of the game. A listing's end is the
+server's wall clock, so the time left counts from Date.now().
+================
+*/
+export function marketViewOf(
+	hud: MarketHudState,
+	game: GameplayState,
+	localName: string,
+	focus: WindowFocus
+): MarketWindowView {
+	return {
+		hud,
+		market: game.market,
+		bag: game.inventory,
+		gold: Number( game.progression?.gold ?? 0 ),
+		localName,
+		now: Date.now(),
+		...focus
+	};
+}
 
 /*
 ================
