@@ -72,6 +72,7 @@ const (
 	junkRefusedNothing     = "nothing"
 	junkRefusedMoved       = "moved"
 	junkRefusedFull        = "full"
+	junkRefusedClosed      = "closed"
 )
 
 /*
@@ -158,10 +159,13 @@ type junkGraphView struct {
 /*
 ================
 junkView
+
+GoldBuys tells the window whether shares can be bought with gold.
 ================
 */
 type junkView struct {
 	FeePercent int64           `json:"feePercent"`
+	GoldBuys   bool            `json:"goldBuys"`
 	Stocks     []junkStockView `json:"stocks"`
 	Graph      junkGraphView   `json:"graph"`
 }
@@ -336,6 +340,10 @@ func (rt *Runtime) HandleJunkMarket(division string, character *enterworld.Chara
 	if !rt.junkBrokerInReach(division, c, request.Npc) {
 		return junkRefusal(request.Op, junkRefusedFar)
 	}
+	// Quote and trade both: no quote taken while gold was open settles after.
+	if request.Kind == domain.JunkBuy && !rt.JunkMarket.Rules.GoldBuys {
+		return junkRefusal(request.Op, junkRefusedClosed)
+	}
 	if rt.marketBagBusy(division, c) {
 		return junkRefusal(request.Op, junkRefusedBusy)
 	}
@@ -420,7 +428,7 @@ func (rt *Runtime) junkViewOf(division string, c *enterworld.Character, request 
 	if err != nil {
 		return nil, err
 	}
-	view := &junkView{FeePercent: desk.Rules.FeePercent, Stocks: make([]junkStockView, 0, len(junkmarket.Stocks))}
+	view := &junkView{FeePercent: desk.Rules.FeePercent, GoldBuys: desk.Rules.GoldBuys, Stocks: make([]junkStockView, 0, len(junkmarket.Stocks))}
 	for _, key := range junkmarket.Stocks {
 		stock, open := stocks[key]
 		if !open {

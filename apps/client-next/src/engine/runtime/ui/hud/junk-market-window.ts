@@ -11,7 +11,8 @@ as the consignment market's is:
 	left    the stock's price and its change over a day, the price graph for
 	        a day or a week, the gold in the market and the gold traded
 	right   the account's shares with what they would pay out now and the
-	        profit; handing in junk, buying with gold, cashing out
+	        profit; handing in junk, buying with gold when the server
+	        has it open, cashing out
 
 A quote opens a question over the window that shows the price and the fee.
 Every number is the server's; junk-market-hud.ts holds the drafts.
@@ -19,7 +20,7 @@ Every number is the server's; junk-market-hud.ts holds the drafts.
 ===========================================================================
 */
 import type { GameplayState } from "@/engine/contracts/gameplay";
-import type { JunkGraph, JunkStockKey, JunkStockView } from "@/engine/contracts/junk-market";
+import type { JunkGraph, JunkStockKey, JunkStockView, JunkView } from "@/engine/contracts/junk-market";
 import type { UiQuad, UiRect } from "@/engine/contracts/ui";
 import { nativeImage } from "@/engine/foundation/assets/native-image-path";
 import {
@@ -172,7 +173,7 @@ export function drawJunkMarketWindow( frame: UiAuthoredFrame, paint: JunkPaint, 
 	const stock = view.game.junk?.view?.stocks.find( row => row.key === view.hud.stock );
 	if ( stock ) {
 		priceColumn( pen, stock );
-		tradeColumn( pen, stock, view.game.junk?.view?.feePercent ?? 0 );
+		tradeColumn( pen, stock, view.game.junk?.view );
 	} else {
 		pen.text(
 			"Asking Gori for the prices...",
@@ -323,7 +324,7 @@ function agoText( ms: number ): string {
 tradeColumn
 ================
 */
-function tradeColumn( pen: JunkPen, stock: JunkStockView, feePercent: number ) {
+function tradeColumn( pen: JunkPen, stock: JunkStockView, market: JunkView | null | undefined ) {
 	const { view } = pen, busy = junkBusy( view.game.junk ) || !!view.hud.dialog;
 	const left = pen.px + SIDE_LEFT, inner = left + 8, width = SIDE_WIDTH - 16;
 	let top = pen.py + BODY_TOP;
@@ -338,7 +339,7 @@ function tradeColumn( pen: JunkPen, stock: JunkStockView, feePercent: number ) {
 			(profit < 0 ? "-" : "") + marketAmount( Math.abs( profit ) ),
 			profit === 0 ? DIM : profit < 0 ? REFUSED : OK
 		],
-		[ "Cash-out fee", `${feePercent}%`, DIM ]
+		[ "Cash-out fee", `${market?.feePercent ?? 0}%`, DIM ]
 	];
 	rows.forEach( ( [caption, value, color], i ) => {
 		line( pen, [ inner, top + 6 + i * ROW_HEIGHT, width, ROW_HEIGHT ], caption, value, color );
@@ -354,15 +355,13 @@ function tradeColumn( pen: JunkPen, stock: JunkStockView, feePercent: number ) {
 	);
 	pen.button( "junk-deposit", "Trade all for shares", inner, top + 2 * ROW_HEIGHT + 4, width, busy || !stock.items );
 	top += DEPOSIT_HEIGHT + SECTION_GAP;
-	amountRow(
-		pen,
-		top,
-		"Buy with gold",
-		"buy",
-		"Gold to spend",
-		busy,
-		Number( view.game.progression?.gold ?? 0 ) > 0
-	);
+	if ( market?.goldBuys ) {
+		const able = Number( view.game.progression?.gold ?? 0 ) > 0;
+		amountRow( pen, top, "Buy with gold", "buy", "Gold to spend", busy, able );
+	} else {
+		pen.text( "Buy with gold", [ inner, top, width, ROW_HEIGHT ], DIM );
+		pen.text( "Not open yet: hand in junk for shares", [ inner, top + ROW_HEIGHT, width, ROW_HEIGHT ], DIM );
+	}
 	amountRow( pen, top + AMOUNT_HEIGHT, "Cash out", "sell", "Shares to sell", busy, stock.shares > 0 );
 }
 

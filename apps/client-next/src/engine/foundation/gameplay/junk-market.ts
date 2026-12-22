@@ -63,7 +63,8 @@ const JUNK_REFUSALS = {
 	"shares": "You do not have that many shares.",
 	"nothing": "You have no junk of this kind in your inventory.",
 	"moved": "The market changed. Check the new numbers.",
-	"full": "This stock cannot take any more gold."
+	"full": "This stock cannot take any more gold.",
+	"closed": "Buying with gold is not open yet."
 } as const;
 
 /*
@@ -209,6 +210,7 @@ function decodeView( value: unknown ): JunkView {
 	}
 	return {
 		feePercent: commerceInteger( v.feePercent, 100 ),
+		goldBuys: v.goldBuys === true,
 		stocks: v.stocks.map( decodeStock ),
 		graph: decodeGraph( v.graph )
 	};

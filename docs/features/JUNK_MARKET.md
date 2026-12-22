@@ -4,7 +4,8 @@ Port-only, custom. `SRO_JUNK_MARKET` (shard setting, Nomad variable `junk_market
 Gori's talk, answers every request `unavailable` and trades nothing, which is the original game.
 
 Gori, the Magic POP operator of the towns (`NPC_CH_GACHA_OPERATOR`), runs a stock for each kind of junk players leave on
-the ground. Handing in junk buys shares at its shop price, gold buys the same shares, and shares cash out for gold.
+the ground. Handing in junk buys shares at its shop price, and shares cash out for gold. Gold buys the same shares once the
+operator opens that door (`gold=1`); it is closed by default, so a new market starts on junk alone.
 
 ## Stocks (game/junkmarket)
 
@@ -30,16 +31,18 @@ out: the market cannot run short and never creates gold.
 
 ## Settings
 
-`SRO_JUNK_MARKET_RULES` replaces any of `start=1,depth=15000000,fee=5`; a typo stops the boot while the market is on.
+`SRO_JUNK_MARKET_RULES` replaces any of `start=1,arrows=25000,bolts=25000,stones=1500000,fee=5,gold=0`; a typo stops the boot while the market is on.
 
 | Name    | Is                                            | Bounds            |
 | ------- | --------------------------------------------- | ----------------- |
 | `start` | the first share's price, in gold              | 1 to 1,000,000    |
-| `depth` | the gold in a stock that doubles its price    | 1,000 to 10^15    |
+| `arrows`, `bolts`, `stones` | the gold in that stock that doubles its price | 1,000 to 10^15 |
 | `fee`   | the percent of a cash-out that leaves the game | 0 to 50           |
+| `gold`  | 1 opens buying shares with gold, 0 closes it  | 0 or 1            |
 
-A stock keeps the start and depth its shares were bought at; new ones reach it once nobody holds a share. The fee applies
-at once.
+A stock keeps the start and depth its shares were bought at; new ones reach it once nobody holds a share. The fee and the
+gold door apply at once. The depths differ because an arrow is worth 1 gold in a shop and a stone thousands: on junk alone one
+depth for all would leave the arrow and bolt prices still.
 
 ## Trades (action/junkmarket.go, data/store/junkmarket.go)
 

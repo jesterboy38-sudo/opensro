@@ -133,6 +133,21 @@ test("a trade is only sent after its quote is confirmed, at that quote", () => {
 	}
 });
 
+test("a market closed to gold says so and still takes junk and pays out", () => {
+	const g = gori( true );
+	try {
+		g.step();
+		g.click( "junk-open" );
+		const controls = g.answer( answer( "view", { view: { ...view(), goldBuys: false } } ) );
+		assert.ok( g.f.hasText( "Not open yet: hand in junk for shares" ) );
+		for ( const id of [ "junk-buy", "junk-buy-max", "junk-buy-amount" ] ) assert.ok( !controls.has( id ), id );
+		assert.equal( controls.get( "junk-deposit" )?.disabled ?? false, false );
+		assert.equal( controls.get( "junk-sell-max" )?.disabled ?? false, false );
+	} finally {
+		g.f.dispose();
+	}
+});
+
 test("the open window follows other players' trades and closes with Escape and with the world", () => {
 	const g = gori( true );
 	try {

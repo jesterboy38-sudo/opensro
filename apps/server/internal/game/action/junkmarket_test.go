@@ -38,7 +38,7 @@ const (
 ================
 junkMarketFixture
 
-A character beside Gori with two stacks of arrows, a stone, a Luck stone and
+A character beside Gori, who also sells shares for gold, with two stacks of arrows, a stone, a Luck stone and
 a bound stack of arrows, in a shard whose market has just opened.
 ================
 */
@@ -74,7 +74,7 @@ func junkMarketFixture(t *testing.T) (*Runtime, *enterworld.Character, *store.St
 		t.Fatal(err)
 	}
 	c := authority.Characters().CharactersForDivision(testDivision)[0]
-	rules, err := junkmarket.ParseRules("")
+	rules, err := junkmarket.ParseRules("gold=1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -238,6 +238,43 @@ func TestJunkMarketRefusals(t *testing.T) {
 	}
 	if goldOfT(t, c) != junkTestGold || fmt.Sprint(c.MissionInventory) != bag {
 		t.Fatal("a refusal changed the character")
+	}
+}
+
+/*
+================
+TestJunkMarketGoldClosed
+
+With gold closed no share is bought, neither by a quote nor by a trade that
+was quoted before; junk still goes in and shares still cash out.
+================
+*/
+func TestJunkMarketGoldClosed(t *testing.T) {
+	t.Parallel()
+	rt, c, _ := junkMarketFixture(t)
+	buy := junkRequest{Op: junkOpQuote, Kind: domain.JunkBuy, Amount: 1000}
+	quoted, _ := junkAsk(t, rt, c, buy)
+	if !quoted.OK {
+		t.Fatalf("the open market answered %+v", quoted)
+	}
+	rt.JunkMarket.Rules.GoldBuys = false
+	trade := buy
+	trade.Op, trade.Version, trade.Expect = junkOpTrade, quoted.Quote.Version, quoted.Quote.Gold
+	for _, request := range []junkRequest{buy, trade} {
+		if answer, _ := junkAsk(t, rt, c, request); answer.OK || answer.Error != junkRefusedClosed {
+			t.Fatalf("%s answered %+v", request.Op, answer)
+		}
+	}
+	if goldOfT(t, c) != junkTestGold {
+		t.Fatalf("a refused buy left %d gold", goldOfT(t, c))
+	}
+	settled, _ := junkSettle(t, rt, c, domain.JunkDeposit, 0)
+	if settled.View.GoldBuys {
+		t.Fatal("the view offers a closed door")
+	}
+	settled, _ = junkSettle(t, rt, c, domain.JunkSell, settled.View.Stocks[0].Shares)
+	if settled.View.Stocks[0].Shares != 0 || goldOfT(t, c) <= junkTestGold {
+		t.Fatalf("the cash-out left %+v, %d gold", settled.View.Stocks[0], goldOfT(t, c))
 	}
 }
 

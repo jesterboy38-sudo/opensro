@@ -54,19 +54,43 @@ TestParseRules
 func TestParseRules(t *testing.T) {
 	t.Parallel()
 	for text, want := range map[string]Rules{
-		"":                         {Start: 1, Depth: 15_000_000, FeePercent: 5},
-		"fee=2":                    {Start: 1, Depth: 15_000_000, FeePercent: 2},
-		" depth=9000, start=4 ":    {Start: 4, Depth: 9000, FeePercent: 5},
-		"start=2,depth=5000,fee=0": {Start: 2, Depth: 5000, FeePercent: 0},
+		"":                      {Start: 1, Depths: defaultDepths, FeePercent: 5},
+		"fee=2":                 {Start: 1, Depths: defaultDepths, FeePercent: 2},
+		" bolts=9000, start=4 ": {Start: 4, Depths: [stockCount]int64{25_000, 9000, 1_500_000}, FeePercent: 5},
+		"gold=1":                {Start: 1, Depths: defaultDepths, FeePercent: 5, GoldBuys: true},
+		"start=2,arrows=5000,bolts=6000,stones=7000,fee=0,gold=0": {Start: 2, Depths: [stockCount]int64{5000, 6000, 7000}},
 	} {
 		if got, err := ParseRules(text); err != nil || got != want {
 			t.Errorf("ParseRules(%q) = %+v, %v", text, got, err)
 		}
 	}
-	for _, text := range []string{"fee", "fee=x", "fee=51", "fee=-1", "start=0", "depth=1", "depth=9e9", "fee=1,fee=2", "tax=1", ","} {
+	for _, text := range []string{"fee", "fee=x", "fee=51", "fee=-1", "start=0", "stones=1", "stones=9e9", "depth=5000", "gold=2", "gold=on", "fee=1,fee=2", "tax=1", ","} {
 		if got, err := ParseRules(text); err == nil {
 			t.Errorf("ParseRules(%q) = %+v, want an error", text, got)
 		}
+	}
+}
+
+/*
+================
+TestOpening
+
+Each stock opens at its own depth.
+================
+*/
+func TestOpening(t *testing.T) {
+	t.Parallel()
+	rules, err := ParseRules("start=3,arrows=4000,stones=8000")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []domain.JunkStock{
+		{Division: "a", Key: StockArrows, Start: 3, Depth: 4000},
+		{Division: "a", Key: StockBolts, Start: 3, Depth: 25_000},
+		{Division: "a", Key: StockStones, Start: 3, Depth: 8000},
+	}
+	if got := rules.Opening("a"); !slices.Equal(got, want) {
+		t.Fatalf("opened %+v, want %+v", got, want)
 	}
 }
 

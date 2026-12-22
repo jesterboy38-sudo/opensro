@@ -30,6 +30,7 @@ export const stock = key => ({
 /** @param {string} [key] @param {string} [range] */
 export const view = ( key = "arrows", range = "day" ) => ({
 	feePercent: 5,
+	goldBuys: true,
 	stocks: [ stock( "arrows" ), stock( "bolts" ), stock( "stones" ) ],
 	graph: { stock: key, range, stepMs: 900000, endMs: 1_000_000_000, points: [ 120, 120, 180, 150 ] }
 });

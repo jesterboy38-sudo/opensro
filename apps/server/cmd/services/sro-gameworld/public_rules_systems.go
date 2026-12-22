@@ -224,7 +224,7 @@ func systemsRules(items *action.Runtime, settings *tunables.Settings) []publicst
 			Why:    "Hunters can sell spare rewards while cards, vouchers and free supplies stay protected."},
 		{Flag: junkmarket.Env, On: junkmarket.Enabled(os.Getenv(junkmarket.Env)),
 			Native: "Arrows, bolts and common alchemy stones are only worth their shop price.",
-			Now:    "Gori runs a market in them. Hand your junk in at its shop price, or pay gold, for shares whose price climbs as others buy and falls as they cash out. Every payout comes from the players' own gold in the market, less a fee that leaves the game.",
+			Now:    "Gori runs a market in them. Hand your junk in at its shop price for shares whose price climbs as others hand in and falls as they cash out. Every payout comes from the gold already in that market, less a fee that leaves the game. Shares can also be bought with gold where the shard opens that.",
 			Why:    "What players leave on the ground becomes worth picking up, and the fee takes gold out of the game."},
 		{Flag: action.EnvGachaEarnSources, On: action.GachaEarnSourcesFromEnv(),
 			Native: "Gacha Cards come only from the Item Mall.",

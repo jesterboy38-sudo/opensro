@@ -42,7 +42,7 @@ func wireJunkMarket(gameplay *gameplayPlane, authority *store.Store, shard strin
 	gameplay.items.JunkMarket = &action.JunkMarketDesk{Store: authority, Rules: rules}
 	// The client learns at world entry that Gori offers it.
 	gameplay.deps.JunkMarket = true
-	log.Infof("junk market ON (%s, port-only, not native): a stock opens at %d gold a share, %d gold doubles its price, %d%% of a cash-out leaves the game",
-		junkmarket.Env, rules.Start, rules.Depth, rules.FeePercent)
+	log.Infof("junk market ON (%s, port-only, not native): a stock opens at %d gold a share, %v gold doubles the price of %v, %d%% of a cash-out leaves the game, buying with gold open: %t",
+		junkmarket.Env, rules.Start, rules.Depths, junkmarket.Stocks, rules.FeePercent, rules.GoldBuys)
 	return nil
 }

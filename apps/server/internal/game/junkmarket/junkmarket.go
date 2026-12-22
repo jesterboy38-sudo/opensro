@@ -6,7 +6,7 @@ junkmarket.go - what the junk market trades, its settings and its graph
 Port-only, custom (SRO_JUNK_MARKET, off by default): Gori, the Magic POP
 operator of the towns, runs a market in the drops players leave on the
 ground. Each kind of junk is a stock. Junk is taken at its shop price, gold
-buys the same shares, and a cash-out is paid only from the gold the stock
+buys the same shares once the operator opens that door, and a cash-out is paid only from the gold the stock
 holds, less a fee that leaves the game (domain/junkmarket.go has the curve,
 data/store/junkmarket.go the trade).
 
@@ -19,6 +19,7 @@ package junkmarket
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -39,8 +40,18 @@ const (
 	StockStones = "stones"
 )
 
+// stockCount is how many stocks there are.
+const stockCount = 3
+
 // Stocks lists every stock.
-var Stocks = []string{StockArrows, StockBolts, StockStones}
+var Stocks = [stockCount]string{StockArrows, StockBolts, StockStones}
+
+// defaultDepths are the stocks' depths, in the order of Stocks. An arrow or a
+// bolt is worth one gold in a shop and a stone some thousands (3,750 to
+// 62,561 in the shipped data), so each depth is sized to its own junk: about
+// a hundred full stacks of arrows, or some fifty stones of the 8th degree,
+// double a price.
+var defaultDepths = [stockCount]int64{25_000, 25_000, 1_500_000}
 
 // BarMs is the stretch of time one stored price bar covers.
 const BarMs = int64(15 * time.Minute / time.Millisecond)
@@ -70,26 +81,31 @@ var commonMagicStones = map[string]bool{
 // The default rules, and the bounds a setting is held to.
 const (
 	defaultStart = 1
-	defaultDepth = 15_000_000
 	defaultFee   = 5
 	maxStart     = 1_000_000
 	minDepth     = 1_000
 	maxDepth     = domain.JunkMaxPot
 	maxFee       = 50
+	// The gold setting's two values: buying with gold closed or open.
+	goldClosed = 0
+	goldOpen   = 1
 )
 
 /*
 ================
 Rules
 
-Start is a stock's first price in gold, Depth the gold that doubles it, and
-FeePercent the part of a cash-out that leaves the game.
+Start is a stock's first price in gold, Depths the gold that doubles it for
+each of Stocks, and FeePercent the part of a cash-out that leaves the game.
+GoldBuys opens buying shares with gold. It is closed by default, so that a
+new market starts on junk alone; handing in and cashing out never close.
 ================
 */
 type Rules struct {
 	Start      int64
-	Depth      int64
+	Depths     [stockCount]int64
 	FeePercent int64
+	GoldBuys   bool
 }
 
 /*
@@ -109,15 +125,16 @@ func Enabled(value string) bool {
 ================
 ParseRules
 
-"start=1,depth=15000000,fee=5", any subset; an unknown name, a repeated one
+"start=1,arrows=25000,bolts=25000,stones=1500000,fee=5,gold=0", any subset; an unknown name, a repeated one
 or a number out of bounds is an error, so a typo stops the boot.
 ================
 */
 func ParseRules(text string) (Rules, error) {
-	rules := Rules{Start: defaultStart, Depth: defaultDepth, FeePercent: defaultFee}
+	rules := Rules{Start: defaultStart, Depths: defaultDepths, FeePercent: defaultFee}
 	if strings.TrimSpace(text) == "" {
 		return rules, nil
 	}
+	gold := int64(goldClosed)
 	seen := map[string]bool{}
 	for _, part := range strings.Split(text, ",") {
 		name, value, _ := strings.Cut(strings.TrimSpace(part), "=")
@@ -132,18 +149,21 @@ func ParseRules(text string) (Rules, error) {
 		switch name {
 		case "start":
 			target = &rules.Start
-		case "depth":
-			target, low, high = &rules.Depth, minDepth, maxDepth
+		case StockArrows, StockBolts, StockStones:
+			target, low, high = &rules.Depths[slices.Index(Stocks[:], name)], minDepth, maxDepth
 		case "fee":
 			target, low, high = &rules.FeePercent, 0, maxFee
+		case "gold":
+			target, low, high = &gold, goldClosed, goldOpen
 		default:
-			return rules, fmt.Errorf("%s: unknown name %q (known: start, depth, fee)", EnvRules, name)
+			return rules, fmt.Errorf("%s: unknown name %q (known: start, arrows, bolts, stones, fee, gold)", EnvRules, name)
 		}
 		if number < low || number > high {
 			return rules, fmt.Errorf("%s: %s=%d is outside %d..%d", EnvRules, name, number, low, high)
 		}
 		*target = number
 	}
+	rules.GoldBuys = gold == goldOpen
 	return rules, nil
 }
 
@@ -157,7 +177,7 @@ Every stock of a division as the rules open it.
 func (r Rules) Opening(division string) []domain.JunkStock {
 	stocks := make([]domain.JunkStock, len(Stocks))
 	for i, key := range Stocks {
-		stocks[i] = domain.JunkStock{Division: division, Key: key, Start: r.Start, Depth: r.Depth}
+		stocks[i] = domain.JunkStock{Division: division, Key: key, Start: r.Start, Depth: r.Depths[i]}
 	}
 	return stocks
 }

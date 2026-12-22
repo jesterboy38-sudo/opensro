@@ -91,10 +91,13 @@ export interface JunkGraph {
 /*
 ================
 JunkView
+
+goldBuys is false while the operator keeps buying with gold closed.
 ================
 */
 export interface JunkView {
 	readonly feePercent: number;
+	readonly goldBuys: boolean;
 	readonly stocks: readonly JunkStockView[];
 	readonly graph: JunkGraph;
 }
