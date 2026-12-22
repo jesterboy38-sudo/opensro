@@ -67,6 +67,11 @@ func npcPlacementHeading(code string, region uint16, x, y, z float64) (uint16, b
 	if heading, found := dailyManagerNPCHeadings[key]; found {
 		return heading, true
 	}
+	// Gori's stand in Constantinople (npcjunkmarket.go), present only with
+	// SRO_JUNK_MARKET: port-only, inferred.
+	if heading, found := junkMarketNPCHeadings[key]; found {
+		return heading, true
+	}
 	// Arabia town placements (npc_headings_arabia.go), present only with
 	// SRO_ARABIA: ISRO-R headings, plus 9 port-only inferred rows.
 	heading, found := arabiaNPCHeadings[key]

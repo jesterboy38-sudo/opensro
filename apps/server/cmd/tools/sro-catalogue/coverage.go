@@ -333,6 +333,6 @@ var catalogueExempt = map[string]string{
 	"SRO_CAP110_QUESTS":            "a build input consumed when the server data is built; the catalogue publishes the built data",
 
 	"SRO_JUNK_MARKET":               "an NPC's market at runtime; no catalogue file carries its stocks",
-	"SRO_JUNK_MARKET_RULES":         "the price and fee of that market at runtime; no catalogue file carries them",
+	"SRO_JUNK_MARKET_RULES":         "the price, fee and earnings of that market at runtime; no catalogue file carries them",
 	"SRO_TRANSPORT_REVIVE_RECOVERY": "town revival movement is published in the live rules",
 }

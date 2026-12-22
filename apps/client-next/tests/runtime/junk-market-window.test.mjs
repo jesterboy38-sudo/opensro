@@ -90,8 +90,9 @@ test("a trade is only sent after its quote is confirmed, at that quote", () => {
 	try {
 		g.step();
 		g.click( "junk-open" );
+		g.click( "junk-stock:jangan" );
 		let controls = g.answer( answer( "view", { view: view() } ) );
-		assert.ok( g.f.hasText( "1.50 gold a share" ) && g.f.hasText( "+25.0% in 24 hours" ) );
+		assert.ok( g.f.hasText( "1.50 gold a share" ) && g.f.hasText( "+25.0% in 24 h" ) );
 		assert.ok( g.f.hasText( "300 in your bag, worth 600 gold" ) );
 		assert.match( controls.get( "junk-point:23" )?.helpText ?? "", /^now: 1\.50 gold$/ );
 		assert.equal( controls.get( "junk-buy" )?.disabled, true, "nothing typed yet" );
@@ -102,7 +103,7 @@ test("a trade is only sent after its quote is confirmed, at that quote", () => {
 			op: "quote",
 			npc: GORI,
 			range: "day",
-			order: { kind: "sell", stock: "arrows", amount: 1000 }
+			order: { kind: "sell", stock: "jangan", amount: 1000 }
 		} );
 		controls = g.answer( answer( "quote", { quote: trade( "sell" ) } ) );
 		assert.ok( g.f.hasText( "Fee (5%)" ) && g.f.hasText( "75 gold" ) && g.f.hasText( "1,425 gold" ) );
@@ -113,7 +114,7 @@ test("a trade is only sent after its quote is confirmed, at that quote", () => {
 			op: "trade",
 			npc: GORI,
 			range: "day",
-			order: { kind: "sell", stock: "arrows", amount: 1000 },
+			order: { kind: "sell", stock: "jangan", amount: 1000 },
 			version: 7,
 			expect: 1500
 		} );
@@ -138,6 +139,7 @@ test("a market closed to gold says so and still takes junk and pays out", () => 
 	try {
 		g.step();
 		g.click( "junk-open" );
+		g.click( "junk-stock:jangan" );
 		const controls = g.answer( answer( "view", { view: { ...view(), goldBuys: false } } ) );
 		assert.ok( g.f.hasText( "Not open yet: hand in junk for shares" ) );
 		for ( const id of [ "junk-buy", "junk-buy-max", "junk-buy-amount" ] ) assert.ok( !controls.has( id ), id );
@@ -157,8 +159,8 @@ test("the open window follows other players' trades and closes with Escape and w
 		const asked = g.sent().length;
 		for ( let i = 0; i < 6; i++ ) g.step();
 		assert.ok( g.sent().length > asked, "it asks again by itself" );
-		g.click( "junk-stock:bolts" );
-		assert.deepEqual( g.sent().at( -1 ), { op: "view", stock: "bolts", range: "day" } );
+		g.click( "junk-stock:hotan" );
+		assert.deepEqual( g.sent().at( -1 ), { op: "view", stock: "hotan", range: "day" } );
 		g.f.ui.event( { kind: "key", code: "Escape" } );
 		g.step();
 		assert.equal( g.f.hasText( "Junk Market" ), false );

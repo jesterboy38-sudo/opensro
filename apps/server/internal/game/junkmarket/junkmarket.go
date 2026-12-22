@@ -4,14 +4,15 @@
 junkmarket.go - what the junk market trades, its settings and its graph
 
 Port-only, custom (SRO_JUNK_MARKET, off by default): Gori, the Magic POP
-operator of the towns, runs a market in the drops players leave on the
-ground. Each kind of junk is a stock. Junk is taken at its shop price, gold
-buys the same shares once the operator opens that door, and a cash-out is paid only from the gold the stock
-holds, less a fee that leaves the game (domain/junkmarket.go has the curve,
-data/store/junkmarket.go the trade).
+operator of the towns, runs a market in the towns. Each town is a stock. The
+drops players leave on the ground buy its shares at their shop price, gold
+buys them too once the operator opens that door, and a part of what players
+spend in a town's shops is paid to those who hold its shares. A cash-out is
+paid only from the gold the stock holds, less a fee that leaves the game
+(domain/junkmarket.go has the price, data/store/junkmarket.go the trade).
 
-This package owns the list of stocks and which item belongs to which, the
-operator's settings, and the points of the price graph.
+This package owns the list of towns and whose shops earn for which, which
+item is junk, the operator's settings, and the points of the price graph.
 
 ===========================================================================
 */
@@ -19,7 +20,6 @@ package junkmarket
 
 import (
 	"fmt"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -33,25 +33,23 @@ const (
 	EnvRules = "SRO_JUNK_MARKET_RULES"
 )
 
-// The stocks, in the order the window shows them.
+// The towns' stocks.
 const (
-	StockArrows = "arrows"
-	StockBolts  = "bolts"
-	StockStones = "stones"
+	Jangan         = "jangan"
+	Donwhang       = "donwhang"
+	Hotan          = "hotan"
+	Samarkand      = "samarkand"
+	Constantinople = "constantinople"
 )
 
-// stockCount is how many stocks there are.
-const stockCount = 3
+// Stocks lists every stock, in the order the window shows them.
+var Stocks = [...]string{Jangan, Donwhang, Hotan, Samarkand, Constantinople}
 
-// Stocks lists every stock.
-var Stocks = [stockCount]string{StockArrows, StockBolts, StockStones}
-
-// defaultDepths are the stocks' depths, in the order of Stocks. An arrow or a
-// bolt is worth one gold in a shop and a stone some thousands (3,750 to
-// 62,561 in the shipped data), so each depth is sized to its own junk: about
-// a hundred full stacks of arrows, or some fifty stones of the 8th degree,
-// double a price.
-var defaultDepths = [stockCount]int64{25_000, 25_000, 1_500_000}
+// townPrefixes name each town's NPCs (characterdata codenames). The other
+// prefixes are the thief den, the outposts and the special merchants.
+var townPrefixes = map[string]string{
+	"NPC_CH_": Jangan, "NPC_WC_": Donwhang, "NPC_KT_": Hotan, "NPC_CA_": Samarkand, "NPC_EU_": Constantinople,
+}
 
 // BarMs is the stretch of time one stored price bar covers.
 const BarMs = int64(15 * time.Minute / time.Millisecond)
@@ -62,7 +60,7 @@ const (
 	RangeWeek = "week"
 )
 
-// The item codenames a stock takes. The starter kit's own arrows and bolts
+// The item codenames that are junk. The starter kit's own arrows and bolts
 // end in _DEF and are not among them. The magic stones are the ones that
 // drop everywhere: Luck, Steady (SOLID), Immortal (ATHANASIA) and Astral are
 // left out, as players keep those.
@@ -78,14 +76,24 @@ var commonMagicStones = map[string]bool{
 	"EVADE_CRITICAL": true, "FROSTBITE": true, "ESHOCK": true, "BURN": true, "POISON": true, "ZOMBIE": true,
 }
 
-// The default rules, and the bounds a setting is held to.
+// The default rules, and the bounds a setting is held to. The depth is about
+// fifty stones of the 8th degree (3,750 to 62,561 gold each in the shipped
+// data): one player's haul moves a price and does not run away with it.
 const (
-	defaultStart = 1
-	defaultFee   = 5
-	maxStart     = 1_000_000
-	minDepth     = 1_000
-	maxDepth     = domain.JunkMaxPot
-	maxFee       = 50
+	defaultStart  = 1
+	defaultDepth  = 1_500_000
+	defaultFee    = 5
+	defaultCut    = 5
+	defaultGrowth = 10
+	maxStart      = 1_000_000
+	minDepth      = 1_000
+	maxDepth      = domain.JunkMaxPot
+	maxFee        = 50
+	// A merchant buys back at half its price or less, and at three quarters
+	// under a fortress owner's tax cut, so a cut held to a fifth can never
+	// make buying and reselling goods pay for whoever owns the town's shares.
+	maxCut    = 20
+	maxGrowth = 100
 	// The gold setting's two values: buying with gold closed or open.
 	goldClosed = 0
 	goldOpen   = 1
@@ -95,17 +103,21 @@ const (
 ================
 Rules
 
-Start is a stock's first price in gold, Depths the gold that doubles it for
-each of Stocks, and FeePercent the part of a cash-out that leaves the game.
-GoldBuys opens buying shares with gold. It is closed by default, so that a
-new market starts on junk alone; handing in and cashing out never close.
+Start is a stock's first price in gold, Depth the gold that doubles it, and
+FeePercent the part of a cash-out that leaves the game. CutPercent is the part
+of a town's shop sales its stock earns, and GrowthPercent the most a stock
+takes in of its earnings in a day; the rest waits. GoldBuys opens buying
+shares with gold. It is closed by default, so that a new market starts on junk
+alone; handing in and cashing out never close.
 ================
 */
 type Rules struct {
-	Start      int64
-	Depths     [stockCount]int64
-	FeePercent int64
-	GoldBuys   bool
+	Start         int64
+	Depth         int64
+	FeePercent    int64
+	CutPercent    int64
+	GrowthPercent int64
+	GoldBuys      bool
 }
 
 /*
@@ -125,16 +137,28 @@ func Enabled(value string) bool {
 ================
 ParseRules
 
-"start=1,arrows=25000,bolts=25000,stones=1500000,fee=5,gold=0", any subset; an unknown name, a repeated one
-or a number out of bounds is an error, so a typo stops the boot.
+"start=1,depth=1500000,fee=5,cut=5,growth=10,gold=0", any subset; an unknown
+name, a repeated one or a number out of bounds is an error, so a typo stops
+the boot.
 ================
 */
 func ParseRules(text string) (Rules, error) {
-	rules := Rules{Start: defaultStart, Depths: defaultDepths, FeePercent: defaultFee}
+	rules := Rules{Start: defaultStart, Depth: defaultDepth, FeePercent: defaultFee, CutPercent: defaultCut, GrowthPercent: defaultGrowth}
 	if strings.TrimSpace(text) == "" {
 		return rules, nil
 	}
 	gold := int64(goldClosed)
+	settings := map[string]struct {
+		target    *int64
+		low, high int64
+	}{
+		"start":  {&rules.Start, 1, maxStart},
+		"depth":  {&rules.Depth, minDepth, maxDepth},
+		"fee":    {&rules.FeePercent, 0, maxFee},
+		"cut":    {&rules.CutPercent, 0, maxCut},
+		"growth": {&rules.GrowthPercent, 1, maxGrowth},
+		"gold":   {&gold, goldClosed, goldOpen},
+	}
 	seen := map[string]bool{}
 	for _, part := range strings.Split(text, ",") {
 		name, value, _ := strings.Cut(strings.TrimSpace(part), "=")
@@ -144,24 +168,14 @@ func ParseRules(text string) (Rules, error) {
 			return rules, fmt.Errorf("%s: %q is not name=number, once each", EnvRules, part)
 		}
 		seen[name] = true
-		var target *int64
-		low, high := int64(1), int64(maxStart)
-		switch name {
-		case "start":
-			target = &rules.Start
-		case StockArrows, StockBolts, StockStones:
-			target, low, high = &rules.Depths[slices.Index(Stocks[:], name)], minDepth, maxDepth
-		case "fee":
-			target, low, high = &rules.FeePercent, 0, maxFee
-		case "gold":
-			target, low, high = &gold, goldClosed, goldOpen
-		default:
-			return rules, fmt.Errorf("%s: unknown name %q (known: start, arrows, bolts, stones, fee, gold)", EnvRules, name)
+		setting, known := settings[name]
+		if !known {
+			return rules, fmt.Errorf("%s: unknown name %q (known: start, depth, fee, cut, growth, gold)", EnvRules, name)
 		}
-		if number < low || number > high {
-			return rules, fmt.Errorf("%s: %s=%d is outside %d..%d", EnvRules, name, number, low, high)
+		if number < setting.low || number > setting.high {
+			return rules, fmt.Errorf("%s: %s=%d is outside %d..%d", EnvRules, name, number, setting.low, setting.high)
 		}
-		*target = number
+		*setting.target = number
 	}
 	rules.GoldBuys = gold == goldOpen
 	return rules, nil
@@ -177,32 +191,62 @@ Every stock of a division as the rules open it.
 func (r Rules) Opening(division string) []domain.JunkStock {
 	stocks := make([]domain.JunkStock, len(Stocks))
 	for i, key := range Stocks {
-		stocks[i] = domain.JunkStock{Division: division, Key: key, Start: r.Start, Depth: r.Depths[i]}
+		stocks[i] = domain.JunkStock{Division: division, Key: key, Start: r.Start, Depth: r.Depth}
 	}
 	return stocks
 }
 
 /*
 ================
-StockOf
+StocksOf
 
-The stock an item is junk of, or "" for one the market does not take.
+The stocks an order's name stands for: a town's own, every one for the
+central market, or none for an unknown name.
 ================
 */
-func StockOf(codename string) string {
-	switch codename {
-	case arrowCodename:
-		return StockArrows
-	case boltCodename:
-		return StockBolts
+func StocksOf(name string) []string {
+	if name == domain.JunkIndex {
+		return Stocks[:]
 	}
-	if name, found := strings.CutPrefix(codename, attrStonePrefix); found && stoneKind(name) != "" {
-		return StockStones
+	for i, key := range Stocks {
+		if key == name {
+			return Stocks[i : i+1]
+		}
 	}
-	if name, found := strings.CutPrefix(codename, magicPrefix); found && commonMagicStones[stoneKind(name)] {
-		return StockStones
+	return nil
+}
+
+/*
+================
+TownOf
+
+The town whose stock earns from this NPC's sales, or "" for one that stands
+outside the five towns.
+================
+*/
+func TownOf(npcCodename string) string {
+	for prefix, town := range townPrefixes {
+		if strings.HasPrefix(npcCodename, prefix) {
+			return town
+		}
 	}
 	return ""
+}
+
+/*
+================
+IsJunk
+================
+*/
+func IsJunk(codename string) bool {
+	if codename == arrowCodename || codename == boltCodename {
+		return true
+	}
+	if name, found := strings.CutPrefix(codename, attrStonePrefix); found {
+		return stoneKind(name) != ""
+	}
+	name, found := strings.CutPrefix(codename, magicPrefix)
+	return found && commonMagicStones[stoneKind(name)]
 }
 
 /*
@@ -248,7 +292,7 @@ func RangeSpan(name string) (stepMs int64, points int, ok bool) {
 GraphOf
 
 Resamples a stock's bars into a range that ends at nowMs. A step without a
-trade repeats the price before it, and time before the first bar shows the
+bar repeats the price before it, and time before the first bar shows the
 opening price. The last point is the live price.
 ================
 */
@@ -265,6 +309,24 @@ func GraphOf(bars []domain.JunkBar, opening, live, nowMs, stepMs int64, points i
 	}
 	graph[points-1] = live
 	return graph
+}
+
+/*
+================
+AverageGraph
+
+The central market's points: the average of the towns' own.
+================
+*/
+func AverageGraph(graphs [][]int64) []int64 {
+	average := make([]int64, len(graphs[0]))
+	for i := range average {
+		for _, graph := range graphs {
+			average[i] += graph[i]
+		}
+		average[i] /= int64(len(graphs))
+	}
+	return average
 }
 
 /*

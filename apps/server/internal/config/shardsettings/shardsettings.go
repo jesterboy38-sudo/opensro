@@ -502,7 +502,7 @@ var Settings = []Setting{
 	// native; "off" serves no market route and writes no market row).
 	{Env: "SRO_CONSIGNMENT", NomadVar: "consignment", Default: "off"},
 	// Gori's junk market (game/junkmarket). The rules name any of start,
-	// depth and fee; empty keeps the defaults, a typo stops the boot.
+	// depth, fee, cut, growth and gold; empty keeps the defaults, a typo stops the boot.
 	{Env: "SRO_JUNK_MARKET", NomadVar: "junk_market", Default: "off", Origin: OriginCustom},
 	{Env: "SRO_JUNK_MARKET_RULES", NomadVar: "junk_market_rules", Default: "", Origin: OriginCustom},
 	// The referral system (#3518, port-only, not native; "off" serves no

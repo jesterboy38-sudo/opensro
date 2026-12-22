@@ -24,19 +24,22 @@ export const stock = key => ({
 	shares: 1000,
 	cost: 1200,
 	worth: 1400,
-	items: 300,
-	value: 600
+	coming: 40_000
 });
 /** @param {string} [key] @param {string} [range] */
-export const view = ( key = "arrows", range = "day" ) => ({
+export const view = ( key = "jangan", range = "day" ) => ({
 	feePercent: 5,
+	cutPercent: 5,
+	growthPercent: 10,
 	goldBuys: true,
-	stocks: [ stock( "arrows" ), stock( "bolts" ), stock( "stones" ) ],
+	items: 300,
+	value: 600,
+	stocks: [ "jangan", "donwhang", "hotan", "samarkand", "constantinople", "index" ].map( stock ),
 	graph: { stock: key, range, stepMs: 900000, endMs: 1_000_000_000, points: [ 120, 120, 180, 150 ] }
 });
 /** @param {JunkTradeKind} kind @param {Record<string, unknown>} [extra] */
 export const trade = ( kind, extra = {} ) => ({
-	stock: "arrows",
+	stock: "jangan",
 	kind,
 	version: 7,
 	gold: 1500,
@@ -47,6 +50,6 @@ export const trade = ( kind, extra = {} ) => ({
 	...extra
 });
 /** @param {string} op @param {Record<string, unknown>} body */
-export const answer = ( op, body ) => encode( { version: 1, op, ok: true, ...body } );
+export const answer = ( op, body ) => encode( { version: 2, op, ok: true, ...body } );
 /** @param {string} op @param {string} error */
-export const refusal = ( op, error ) => encode( { version: 1, op, ok: false, error } );
+export const refusal = ( op, error ) => encode( { version: 2, op, ok: false, error } );

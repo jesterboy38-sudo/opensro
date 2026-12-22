@@ -24,8 +24,8 @@ const junkShippedSlot = 21
 ================
 TestJunkMarketTakesTheShippedJunk
 
-Every item a stock lists is taken at a price of at least one gold, and every
-stock lists something.
+Every item listed as junk is taken at a price of at least one gold, and each
+kind of junk is in the data.
 ================
 */
 func TestJunkMarketTakesTheShippedJunk(t *testing.T) {
@@ -34,25 +34,24 @@ func TestJunkMarketTakesTheShippedJunk(t *testing.T) {
 	c := testCharacter()
 	rt, _ := newTestRuntime(c, items)
 	rt.Commerce = &commerce.Catalog{}
-	taken := map[string]int{}
+	taken := map[string]bool{}
 	for _, listed := range items.ItemCommandReferences() {
-		stock := junkmarket.StockOf(listed.Codename)
 		ref, ok := items.ItemRefByCodename(listed.Codename)
-		if stock == "" || !ok {
+		if !ok || !junkmarket.IsJunk(listed.Codename) {
 			continue
 		}
 		row := enterworld.InventoryRow{Slot: junkShippedSlot, RefObjID: ref.RefObjID, Codename: ref.Codename, TypeFlags: ref.TypeFlags(), StackCount: 1}
-		value, ok := rt.junkValue(c, row, stock)
+		value, ok := rt.junkValue(c, row)
 		if !ok {
-			t.Errorf("%s is listed under %s but not taken", ref.Codename, stock)
+			t.Errorf("%s is junk but not taken", ref.Codename)
 			continue
 		}
-		taken[stock]++
-		t.Logf("%s %s %d", stock, ref.Codename, value)
+		taken[ref.Codename] = true
+		t.Logf("%s %d", ref.Codename, value)
 	}
-	for _, stock := range []string{junkmarket.StockArrows, junkmarket.StockBolts, junkmarket.StockStones} {
-		if taken[stock] == 0 {
-			t.Errorf("no shipped item is listed under %s", stock)
+	for _, codename := range []string{"ITEM_ETC_AMMO_ARROW_01", "ITEM_ETC_AMMO_BOLT_01", "ITEM_ETC_ARCHEMY_ATTRSTONE_PA_08", "ITEM_ETC_ARCHEMY_MAGICSTONE_STR_08"} {
+		if !taken[codename] {
+			t.Errorf("%s is not taken", codename)
 		}
 	}
 }

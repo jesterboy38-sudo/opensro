@@ -16,32 +16,49 @@ import (
 
 /*
 ================
-TestStockOf
+TestIsJunk
 ================
 */
-func TestStockOf(t *testing.T) {
+func TestIsJunk(t *testing.T) {
+	t.Parallel()
+	for codename, want := range map[string]bool{
+		"ITEM_ETC_AMMO_ARROW_01":                     true,
+		"ITEM_ETC_AMMO_ARROW_01_DEF":                 false,
+		"ITEM_ETC_AMMO_BOLT_01":                      true,
+		"ITEM_ETC_AMMO_BOLT_01_DEF":                  false,
+		"ITEM_ETC_ARCHEMY_ATTRSTONE_PA_08":           true,
+		"ITEM_ETC_ARCHEMY_ATTRSTONE_PASTR_10":        true,
+		"ITEM_ETC_ARCHEMY_MAGICSTONE_STR_01":         true,
+		"ITEM_ETC_ARCHEMY_MAGICSTONE_EVADE_BLOCK_09": true,
+		"ITEM_ETC_ARCHEMY_MAGICSTONE_LUCK_09":        false,
+		"ITEM_ETC_ARCHEMY_MAGICSTONE_SOLID_10":       false,
+		"ITEM_ETC_ARCHEMY_MAGICSTONE_ATHANASIA_09":   false,
+		"ITEM_ETC_ARCHEMY_MAGICSTONE_ASTRAL_09":      false,
+		"ITEM_ETC_ARCHEMY_MAGICSTONE_STR":            false,
+		"ITEM_ETC_ARCHEMY_REINFORCE_RECIPE_WEAPON_B": false,
+		"ITEM_ETC_ARCHEMY_ATTRTABLET_PA_08":          false,
+		"ITEM_CH_BLADE_01_A":                         false,
+		"":                                           false,
+	} {
+		if got := IsJunk(codename); got != want {
+			t.Errorf("IsJunk(%q) = %t, want %t", codename, got, want)
+		}
+	}
+}
+
+/*
+================
+TestTownOf
+================
+*/
+func TestTownOf(t *testing.T) {
 	t.Parallel()
 	for codename, want := range map[string]string{
-		"ITEM_ETC_AMMO_ARROW_01":                     StockArrows,
-		"ITEM_ETC_AMMO_ARROW_01_DEF":                 "",
-		"ITEM_ETC_AMMO_BOLT_01":                      StockBolts,
-		"ITEM_ETC_AMMO_BOLT_01_DEF":                  "",
-		"ITEM_ETC_ARCHEMY_ATTRSTONE_PA_08":           StockStones,
-		"ITEM_ETC_ARCHEMY_ATTRSTONE_PASTR_10":        StockStones,
-		"ITEM_ETC_ARCHEMY_MAGICSTONE_STR_01":         StockStones,
-		"ITEM_ETC_ARCHEMY_MAGICSTONE_EVADE_BLOCK_09": StockStones,
-		"ITEM_ETC_ARCHEMY_MAGICSTONE_LUCK_09":        "",
-		"ITEM_ETC_ARCHEMY_MAGICSTONE_SOLID_10":       "",
-		"ITEM_ETC_ARCHEMY_MAGICSTONE_ATHANASIA_09":   "",
-		"ITEM_ETC_ARCHEMY_MAGICSTONE_ASTRAL_09":      "",
-		"ITEM_ETC_ARCHEMY_MAGICSTONE_STR":            "",
-		"ITEM_ETC_ARCHEMY_REINFORCE_RECIPE_WEAPON_B": "",
-		"ITEM_ETC_ARCHEMY_ATTRTABLET_PA_08":          "",
-		"ITEM_CH_BLADE_01_A":                         "",
-		"":                                           "",
+		"NPC_CH_SMITH": Jangan, "NPC_WC_POTION": Donwhang, "NPC_KT_ACCESSORY": Hotan, "NPC_CA_ARMOR": Samarkand,
+		"NPC_EU_SMITH": Constantinople, "NPC_TD_THIEF_BUY": "", "NPC_TK_SPECIAL": "", "": "",
 	} {
-		if got := StockOf(codename); got != want {
-			t.Errorf("StockOf(%q) = %q, want %q", codename, got, want)
+		if got := TownOf(codename); got != want {
+			t.Errorf("TownOf(%q) = %q, want %q", codename, got, want)
 		}
 	}
 }
@@ -53,18 +70,24 @@ TestParseRules
 */
 func TestParseRules(t *testing.T) {
 	t.Parallel()
+	normal := Rules{Start: 1, Depth: 1_500_000, FeePercent: 5, CutPercent: 5, GrowthPercent: 10}
+	with := func(change func(*Rules)) Rules {
+		rules := normal
+		change(&rules)
+		return rules
+	}
 	for text, want := range map[string]Rules{
-		"":                      {Start: 1, Depths: defaultDepths, FeePercent: 5},
-		"fee=2":                 {Start: 1, Depths: defaultDepths, FeePercent: 2},
-		" bolts=9000, start=4 ": {Start: 4, Depths: [stockCount]int64{25_000, 9000, 1_500_000}, FeePercent: 5},
-		"gold=1":                {Start: 1, Depths: defaultDepths, FeePercent: 5, GoldBuys: true},
-		"start=2,arrows=5000,bolts=6000,stones=7000,fee=0,gold=0": {Start: 2, Depths: [stockCount]int64{5000, 6000, 7000}},
+		"":                      normal,
+		"fee=2":                 with(func(r *Rules) { r.FeePercent = 2 }),
+		" depth=9000, start=4 ": with(func(r *Rules) { r.Start, r.Depth = 4, 9000 }),
+		"gold=1":                with(func(r *Rules) { r.GoldBuys = true }),
+		"start=2,depth=5000,fee=0,cut=0,growth=100,gold=0": {Start: 2, Depth: 5000, GrowthPercent: 100},
 	} {
 		if got, err := ParseRules(text); err != nil || got != want {
 			t.Errorf("ParseRules(%q) = %+v, %v", text, got, err)
 		}
 	}
-	for _, text := range []string{"fee", "fee=x", "fee=51", "fee=-1", "start=0", "stones=1", "stones=9e9", "depth=5000", "gold=2", "gold=on", "fee=1,fee=2", "tax=1", ","} {
+	for _, text := range []string{"fee", "fee=x", "fee=51", "fee=-1", "start=0", "depth=1", "depth=9e9", "arrows=5000", "cut=21", "growth=0", "gold=2", "gold=on", "fee=1,fee=2", "tax=1", ","} {
 		if got, err := ParseRules(text); err == nil {
 			t.Errorf("ParseRules(%q) = %+v, want an error", text, got)
 		}
@@ -73,24 +96,28 @@ func TestParseRules(t *testing.T) {
 
 /*
 ================
-TestOpening
+TestStocksOf
 
-Each stock opens at its own depth.
+A town stands for itself and the index for every town the rules open.
 ================
 */
-func TestOpening(t *testing.T) {
+func TestStocksOf(t *testing.T) {
 	t.Parallel()
-	rules, err := ParseRules("start=3,arrows=4000,stones=8000")
-	if err != nil {
-		t.Fatal(err)
+	opened := Rules{Start: 3, Depth: 4000}.Opening("a")
+	all := StocksOf(domain.JunkIndex)
+	if len(all) != len(opened) {
+		t.Fatalf("the index holds %v of %+v", all, opened)
 	}
-	want := []domain.JunkStock{
-		{Division: "a", Key: StockArrows, Start: 3, Depth: 4000},
-		{Division: "a", Key: StockBolts, Start: 3, Depth: 25_000},
-		{Division: "a", Key: StockStones, Start: 3, Depth: 8000},
+	for i, stock := range opened {
+		if want := (domain.JunkStock{Division: "a", Key: all[i], Start: 3, Depth: 4000}); stock != want {
+			t.Errorf("opened %+v, want %+v", stock, want)
+		}
+		if own := StocksOf(stock.Key); len(own) != 1 || own[0] != stock.Key {
+			t.Errorf("StocksOf(%q) = %v", stock.Key, own)
+		}
 	}
-	if got := rules.Opening("a"); !slices.Equal(got, want) {
-		t.Fatalf("opened %+v, want %+v", got, want)
+	if got := StocksOf("arrows"); got != nil {
+		t.Errorf("an unknown stock stands for %v", got)
 	}
 }
 
@@ -111,6 +138,9 @@ func TestGraphOf(t *testing.T) {
 	// The bar before the range is where the range starts.
 	if got := GraphOf(bars[:1], 1, 150, now+50*BarMs, BarMs, 3); !slices.Equal(got, []int64{150, 150, 150}) {
 		t.Fatalf("a quiet range drew %v", got)
+	}
+	if got := AverageGraph([][]int64{graph, {300, 100, 150, 100, 1}}); !slices.Equal(got, []int64{200, 100, 150, 200, 140}) {
+		t.Fatalf("averaged %v", got)
 	}
 	if got := VolumeSince(bars, 98*BarMs); got != 20 {
 		t.Fatalf("volume %d", got)

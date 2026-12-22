@@ -18,12 +18,13 @@ import (
 )
 
 const (
-	junkTestStock = "arrows"
-	junkTestItem  = "ITEM_ETC_AMMO_ARROW_01"
-	junkTestFee   = 5
-	junkTestBarMs = int64(15 * 60 * 1000)
-	junkTestDepth = 15_000_000
-	junkTestGold  = int64(100_000_000)
+	junkTestStock  = "jangan"
+	junkTestItem   = "ITEM_ETC_AMMO_ARROW_01"
+	junkTestFee    = 5
+	junkTestGrowth = 10
+	junkTestBarMs  = int64(15 * 60 * 1000)
+	junkTestDepth  = 15_000_000
+	junkTestGold   = int64(100_000_000)
 	// junkTestPrice is what a test shop pays for one arrow.
 	junkTestPrice = 3
 )
@@ -90,7 +91,7 @@ junkRequest
 ================
 */
 func junkRequest(s domain.JunkStock, c *domain.Character, kind string) domain.JunkTradeRequest {
-	return domain.JunkTradeRequest{Character: c, Stock: junkTestStock, Kind: kind, Version: s.Version, FeePercent: junkTestFee,
+	return domain.JunkTradeRequest{Character: c, Stock: junkTestStock, Stocks: []string{junkTestStock}, Kind: kind, GrowthPercent: junkTestGrowth, Version: s.Version, FeePercent: junkTestFee,
 		BarMs: junkTestBarMs, Value: func(row domain.InventoryRow) (int64, bool) {
 			return row.StackCount * junkTestPrice, row.Codename == junkTestItem
 		}}
@@ -111,7 +112,7 @@ func junkSnapshot(t *testing.T, s *Store, c *domain.Character) string {
 		t.Fatal(err)
 	}
 	var trades, ledger int
-	if err := s.syncDBLocked().QueryRow("SELECT (SELECT COUNT(*) FROM junk_trades), (SELECT COUNT(*) FROM economy_ledger)").Scan(&trades, &ledger); err != nil {
+	if err := s.syncDBLocked().QueryRow("SELECT (SELECT COUNT(*) FROM town_trades), (SELECT COUNT(*) FROM economy_ledger)").Scan(&trades, &ledger); err != nil {
 		t.Fatal(err)
 	}
 	return fmt.Sprint(stock, held, bars, trades, ledger, *c.Gold, c.MissionInventory)
@@ -230,13 +231,14 @@ func TestJunkTradeRefusalsChangeNothing(t *testing.T) {
 	}{
 		"more gold than carried":    {domain.JunkBuy, func(r *domain.JunkTradeRequest) { r.Gold = junkTestGold + 1 }, domain.ErrJunkFunds},
 		"no gold":                   {domain.JunkBuy, func(r *domain.JunkTradeRequest) {}, domain.ErrJunkAmount},
+		"no stock":                  {domain.JunkBuy, func(r *domain.JunkTradeRequest) { r.Gold, r.Stocks = 100, nil }, domain.ErrJunkUnavailable},
 		"negative gold":             {domain.JunkBuy, func(r *domain.JunkTradeRequest) { r.Gold = -100 }, domain.ErrJunkAmount},
 		"an old quote":              {domain.JunkBuy, func(r *domain.JunkTradeRequest) { r.Gold, r.Version = 100, r.Version-1 }, domain.ErrJunkMoved},
 		"shares never bought":       {domain.JunkSell, func(r *domain.JunkTradeRequest) { r.Shares = 1 }, domain.ErrJunkShares},
 		"negative shares":           {domain.JunkSell, func(r *domain.JunkTradeRequest) { r.Shares = -1 }, domain.ErrJunkAmount},
 		"a bag changed since":       {domain.JunkDeposit, func(r *domain.JunkTradeRequest) { r.Expect = 1 }, domain.ErrJunkMoved},
 		"a bag without junk":        {domain.JunkDeposit, func(r *domain.JunkTradeRequest) { r.Value = nil }, domain.ErrJunkNothing},
-		"a stock that is not there": {domain.JunkBuy, func(r *domain.JunkTradeRequest) { r.Gold, r.Stock = 100, "gems" }, domain.ErrJunkUnavailable},
+		"a stock that is not there": {domain.JunkBuy, func(r *domain.JunkTradeRequest) { r.Gold, r.Stocks = 100, []string{"gems"} }, domain.ErrJunkUnavailable},
 		"an unknown kind":           {"short", func(r *domain.JunkTradeRequest) {}, domain.ErrJunkUnavailable},
 	} {
 		request := junkRequest(stock, c, tc.kind)
@@ -289,5 +291,102 @@ func TestJunkMarketSurvivesARestart(t *testing.T) {
 	openJunkStock(t, s, 2*junkTestDepth)
 	if empty, _ := junkStateOf(t, s); empty.Depth != 2*junkTestDepth {
 		t.Fatalf("an empty stock kept the old curve: %+v", empty)
+	}
+}
+
+/*
+================
+TestJunkEarningsReachTheShares
+
+What a town earns waits in its stock, is paid by the clock once somebody holds
+a share, marks a bar, and leaves an open quote good.
+================
+*/
+func TestJunkEarningsReachTheShares(t *testing.T) {
+	t.Parallel()
+	const earned = 1_000_000
+	s, clock, c := junkFixture(t, t.TempDir())
+	if err := s.JunkEarn(testDivision, junkTestStock, earned); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.JunkEarn(testDivision, junkTestStock, -5); err == nil {
+		t.Fatal("a town earned less than nothing")
+	}
+	pay := func() domain.JunkStock {
+		clock.Advance(time.Hour)
+		if err := s.JunkPay(testDivision, junkTestGrowth, junkTestBarMs); err != nil {
+			t.Fatal(err)
+		}
+		stock, _ := junkStateOf(t, s)
+		return stock
+	}
+	stock := pay()
+	if stock.Pot != 0 || stock.Reserve != earned {
+		t.Fatalf("a town without owners was paid: %+v", stock)
+	}
+	buy := junkRequest(stock, c, domain.JunkBuy)
+	buy.Gold = 10_000_000
+	bought, err := s.JunkTrade(buy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, _ := junkStateOf(t, s)
+	stock = pay()
+	if stock.Pot <= before.Pot || stock.Pot+stock.Reserve != bought.Gold+earned || stock.Price() <= before.Price() {
+		t.Fatalf("the hour paid %+v from %+v", stock, before)
+	}
+	now := clock.Now().UnixMilli()
+	bars, err := s.JunkBars(testDivision, junkTestStock, now-now%junkTestBarMs)
+	if err != nil || len(bars) == 0 || bars[len(bars)-1].Price != stock.Price() || bars[len(bars)-1].Volume != 0 {
+		t.Fatalf("the payment's bar: %+v %v", bars, err)
+	}
+	sell := junkRequest(before, c, domain.JunkSell)
+	sell.Shares = bought.Shares
+	sold, err := s.JunkTrade(sell)
+	if err != nil || sold.Gold <= bought.Gold {
+		t.Fatalf("the shares sold for %d of %d: %v", sold.Gold, bought.Gold, err)
+	}
+}
+
+/*
+================
+TestJunkTradeOverEveryTown
+
+An order over two stocks writes both or, when one refuses, neither.
+================
+*/
+func TestJunkTradeOverEveryTown(t *testing.T) {
+	t.Parallel()
+	const other = "hotan"
+	s, _, c := junkFixture(t, t.TempDir())
+	if err := s.OpenJunkStocks([]domain.JunkStock{{Division: testDivision, Key: other, Start: 1000, Depth: junkTestDepth}}); err != nil {
+		t.Fatal(err)
+	}
+	stock, _ := junkStateOf(t, s)
+	request := junkRequest(stock, c, domain.JunkDeposit)
+	request.Stock, request.Stocks, request.Version = domain.JunkIndex, []string{junkTestStock, other}, 2
+	request.Expect = 290 * junkTestPrice
+	before := junkSnapshot(t, s, c)
+	if _, err := s.JunkTrade(request); !errors.Is(err, domain.ErrJunkAmount) {
+		t.Fatalf("half a town's share: %v", err)
+	}
+	if after := junkSnapshot(t, s, c); after != before {
+		t.Fatalf("the refusal changed\n%s\nto\n%s", before, after)
+	}
+	request.Kind, request.Gold = domain.JunkBuy, 2_000_000
+	trade, err := s.JunkTrade(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stocks, err := s.JunkStocks(testDivision)
+	if err != nil || stocks[junkTestStock].Pot+stocks[other].Pot != trade.Gold || stocks[other].Supply == 0 || *c.Gold != junkTestGold-trade.Gold {
+		t.Fatalf("after %+v: %+v %v", trade, stocks, err)
+	}
+	request.Kind, request.Version = domain.JunkSell, 4
+	if _, err = s.JunkTrade(request); err != nil {
+		t.Fatal(err)
+	}
+	if held, err := s.JunkHoldings(testDivision, marketSeller); err != nil || len(held) != 0 {
+		t.Fatalf("selling out left %+v %v", held, err)
 	}
 }

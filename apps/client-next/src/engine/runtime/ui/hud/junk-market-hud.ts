@@ -77,7 +77,7 @@ export interface JunkHudState {
 const CLOSED: JunkHudState = {
 	open: false,
 	npc: 0,
-	stock: "arrows",
+	stock: "index",
 	range: "day",
 	buy: "",
 	sell: "",
@@ -183,15 +183,26 @@ export function createJunkMarketHud() {
 
 	/*
 	================
+	held
+
+	The account's shares of the open tab.
+	================
+	*/
+	const held = ( game: GameplayState ): number =>
+		game.junk?.view?.stocks.find( row => row.key === s.stock )?.shares ?? 0;
+
+	/*
+	================
 	order
 
 	The order a trade button asks a quote for, or null for a field that holds
-	no amount.
+	no amount. The index has no such field to sell: it sells every share.
 	================
 	*/
-	const order = ( id: string ): JunkOrder | null => {
+	const order = ( id: string, game: GameplayState ): JunkOrder | null => {
 		if ( id === "junk-deposit" ) return { kind: "deposit", stock: s.stock, amount: 0 };
-		const amount = Number( id === "junk-buy" ? s.buy : s.sell );
+		const all = id === "junk-sell" && s.stock === "index";
+		const amount = all ? held( game ) : Number( id === "junk-buy" ? s.buy : s.sell );
 		return amount > 0 ? { kind: id === "junk-buy" ? "buy" : "sell", stock: s.stock, amount } : null;
 	};
 
@@ -218,8 +229,7 @@ export function createJunkMarketHud() {
 			return [];
 		}
 		if ( id === "junk-sell-max" ) {
-			const shares = game.junk?.view?.stocks.find( row => row.key === s.stock )?.shares ?? 0;
-			hud.edit( "junk-sell-amount", String( shares ) );
+			hud.edit( "junk-sell-amount", String( held( game ) ) );
 			return [];
 		}
 		return null;
@@ -347,7 +357,7 @@ export function createJunkMarketHud() {
 			const picked = pick( id, game, now );
 			if ( picked ) return picked;
 			if ( id !== "junk-buy" && id !== "junk-sell" && id !== "junk-deposit" ) return [];
-			const wanted = junkBusy( game.junk ) ? null : order( id );
+			const wanted = junkBusy( game.junk ) ? null : order( id, game );
 			return wanted ? quote( wanted ) : [];
 		},
 		/*

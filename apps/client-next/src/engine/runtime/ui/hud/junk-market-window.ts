@@ -7,9 +7,11 @@ Port-only, custom (SRO_JUNK_MARKET): the original game has no such market, so
 the window has no authored layout. It is built from the client's own chrome,
 as the consignment market's is:
 
-	top     a tab for each stock
-	left    the stock's price and its change over a day, the price graph for
-	        a day or a week, the gold in the market and the gold traded
+	top     a tab for the central market and one for each town
+	left    the price and its change over a day beside the central market's,
+	        the price graph for a day or a week, the gold in the stock, the
+	        gold traded and the shop earnings to come; the central market
+	        lists the towns under a lower graph
 	right   the account's shares with what they would pay out now and the
 	        profit; handing in junk, buying with gold when the server
 	        has it open, cashing out
@@ -49,19 +51,25 @@ import {
 } from "./market-window-pen";
 
 const WINDOW_WIDTH = 720;
-const WINDOW_HEIGHT = 452;
+const WINDOW_HEIGHT = 474;
 const WINDOW_TILE = nativeImage( IFCOMMON + "bg_tile/com_bg_tile_d.ddj" );
 const TAB_TOP = 40;
-const TAB_WIDTH = 130;
-const TAB_PITCH = TAB_WIDTH + 4;
+const TAB_GAP = 4;
+const TAB_PITCH = (WINDOW_WIDTH - 2 * MARGIN + TAB_GAP) / JUNK_STOCKS.length;
+const TAB_WIDTH = TAB_PITCH - TAB_GAP;
 const BODY_TOP = 74;
-// The left column: the price line, the graph and the two totals.
+// The left column: the price line, the graph and the totals.
 const CHART_WIDTH = 450;
 const PRICE_HEIGHT = 28;
 const RANGE_WIDTH = 56;
 const CHART_TOP = BODY_TOP + PRICE_HEIGHT + 4;
 const CHART_HEIGHT = 262;
 const TOTALS_TOP = CHART_TOP + CHART_HEIGHT + 6;
+// The central market's list of towns, taken off its graph's height.
+const TOWN_HEIGHT = 18;
+const TOWNS_HEIGHT = (JUNK_STOCKS.length) * TOWN_HEIGHT + 6;
+// The list's columns: the right edges of the price, the change and the worth.
+const TOWN_COLUMNS = [ 200, 300, CHART_WIDTH - 8 ] as const;
 // The graph inside its panel: the prices on the left, the times below.
 const PRICE_GUTTER = 66;
 const TIME_GUTTER = 22;
@@ -92,9 +100,12 @@ const DIALOG_FILL: UiQuad["color"] = [ .03, .035, .03, 1 ];
 const AREA: UiQuad["color"] = [ GOLD[0], GOLD[1], GOLD[2], .12 ];
 
 const STOCK_NAMES: Readonly<Record<JunkStockKey, string>> = {
-	arrows: "Arrows",
-	bolts: "Bolts",
-	stones: "Alchemy stones"
+	index: "Central market",
+	jangan: "Jangan",
+	donwhang: "Donwhang",
+	hotan: "Hotan",
+	samarkand: "Samarkand",
+	constantinople: "Constantinople"
 };
 const RANGE_NAMES = { day: "Day", week: "Week" } as const;
 
@@ -171,9 +182,9 @@ export function drawJunkMarketWindow( frame: UiAuthoredFrame, paint: JunkPaint, 
 		);
 	} );
 	const stock = view.game.junk?.view?.stocks.find( row => row.key === view.hud.stock );
-	if ( stock ) {
-		priceColumn( pen, stock );
-		tradeColumn( pen, stock, view.game.junk?.view );
+	if ( stock && view.game.junk?.view ) {
+		priceColumn( pen, stock, view.game.junk.view );
+		tradeColumn( pen, stock, view.game.junk.view );
 	} else {
 		pen.text(
 			"Asking Gori for the prices...",
@@ -214,17 +225,21 @@ function line( pen: JunkPen, r: UiRect, caption: string, value: string, color: U
 priceColumn
 ================
 */
-function priceColumn( pen: JunkPen, stock: JunkStockView ) {
-	const { px, py, view } = pen, left = px + MARGIN, top = py + BODY_TOP;
-	const price = `${junkPriceText( stock.price )} gold a share`;
+function priceColumn( pen: JunkPen, stock: JunkStockView, market: JunkView ) {
+	const { px, py, view } = pen, left = px + MARGIN, top = py + BODY_TOP, central = stock.key === "index";
+	const price = `${junkPriceText( stock.price )} gold ${central ? "on average" : "a share"}`;
 	const priceWidth = pen.frame.text.run( price ).width;
 	pen.text( price, [ left, top, priceWidth + 2, PRICE_HEIGHT ], GOLD );
-	const change = junkChangeText( stock.before, stock.price );
-	pen.text(
-		`${change} in 24 hours`,
-		[ left + priceWidth + 14, top, CHART_WIDTH / 2, PRICE_HEIGHT ],
-		stock.price === stock.before ? DIM : stock.price > stock.before ? OK : REFUSED
-	);
+	const change = `${junkChangeText( stock.before, stock.price )} in 24 h`, changeLeft = left + priceWidth + 14;
+	pen.text( change, [ changeLeft, top, CHART_WIDTH / 2, PRICE_HEIGHT ], changeColor( stock ) );
+	const index = market.stocks.find( row => row.key === "index" );
+	if ( index && !central ) {
+		pen.text(
+			`(market ${junkChangeText( index.before, index.price )})`,
+			[ changeLeft + pen.frame.text.run( change ).width + 8, top, CHART_WIDTH / 2, PRICE_HEIGHT ],
+			DIM
+		);
+	}
 	JUNK_RANGES.forEach( ( range, i ) => {
 		pen.button(
 			"junk-range:" + range,
@@ -236,12 +251,20 @@ function priceColumn( pen: JunkPen, stock: JunkStockView ) {
 			view.hud.range === range
 		);
 	} );
-	const panel: UiRect = [ left, py + CHART_TOP, CHART_WIDTH, CHART_HEIGHT ];
+	const height = central ? CHART_HEIGHT - TOWNS_HEIGHT : CHART_HEIGHT;
+	const panel: UiRect = [ left, py + CHART_TOP, CHART_WIDTH, height ];
 	pen.panel( panel );
-	const graph = view.game.junk?.view?.graph;
-	if ( graph && graph.stock === stock.key && graph.range === view.hud.range ) priceGraph( pen, panel, graph );
+	const graph = market.graph;
+	if ( graph.stock === stock.key && graph.range === view.hud.range ) priceGraph( pen, panel, graph );
+	if ( central ) townList( pen, left, py + CHART_TOP + height + 6, market.stocks );
 	const half = (CHART_WIDTH - 20) / 2, totals = py + TOTALS_TOP;
-	line( pen, [ left, totals, half, ROW_HEIGHT ], "Gold in the market", marketAmount( stock.pot ), GOLD );
+	line(
+		pen,
+		[ left, totals, half, ROW_HEIGHT ],
+		central ? "Gold in all stocks" : "Gold in the stock",
+		marketAmount( stock.pot ),
+		GOLD
+	);
 	line(
 		pen,
 		[ left + half + 20, totals, half, ROW_HEIGHT ],
@@ -249,6 +272,49 @@ function priceColumn( pen: JunkPen, stock: JunkStockView ) {
 		marketAmount( stock.volume ),
 		GOLD
 	);
+	const shops = central ? "every town's shops" : `${STOCK_NAMES[stock.key]}'s shops`;
+	line(
+		pen,
+		[ left, totals + ROW_HEIGHT, CHART_WIDTH, ROW_HEIGHT ],
+		`${market.cutPercent}% of gold spent in ${shops}, still to be paid in`,
+		marketAmount( stock.coming ),
+		GOLD
+	);
+}
+
+/*
+================
+changeColor
+================
+*/
+function changeColor( stock: JunkStockView ): UiQuad["color"] {
+	return stock.price === stock.before ? DIM : stock.price > stock.before ? OK : REFUSED;
+}
+
+/*
+================
+townList
+
+The towns against each other: price, change over a day, and what the
+account's shares would pay out.
+================
+*/
+function townList( pen: JunkPen, left: number, top: number, stocks: readonly JunkStockView[] ) {
+	const row = ( i: number, name: string, values: readonly string[], colors: readonly UiQuad["color"][] ) => {
+		const y = top + i * TOWN_HEIGHT;
+		pen.text( name, [ left + 8, y, TOWN_COLUMNS[0], TOWN_HEIGHT ], i ? pen.frame.white : DIM );
+		TOWN_COLUMNS.forEach( ( right, column ) => {
+			pen.text( values[column]!, [ left, y, right, TOWN_HEIGHT ], colors[column] ?? DIM, 2 );
+		} );
+	};
+	row( 0, "Town", [ "Price", "24 hours", "Your shares pay out" ], [] );
+	stocks.filter( stock => stock.key !== "index" ).forEach( ( stock, i ) => {
+		row( i + 1, STOCK_NAMES[stock.key], [
+			junkPriceText( stock.price ),
+			junkChangeText( stock.before, stock.price ),
+			marketAmount( stock.worth )
+		], [ GOLD, changeColor( stock ), stock.worth ? GOLD : DIM ] );
+	} );
 }
 
 /*
@@ -324,8 +390,8 @@ function agoText( ms: number ): string {
 tradeColumn
 ================
 */
-function tradeColumn( pen: JunkPen, stock: JunkStockView, market: JunkView | null | undefined ) {
-	const { view } = pen, busy = junkBusy( view.game.junk ) || !!view.hud.dialog;
+function tradeColumn( pen: JunkPen, stock: JunkStockView, market: JunkView ) {
+	const { view } = pen, central = stock.key === "index", busy = junkBusy( view.game.junk ) || !!view.hud.dialog;
 	const left = pen.px + SIDE_LEFT, inner = left + 8, width = SIDE_WIDTH - 16;
 	let top = pen.py + BODY_TOP;
 	pen.panel( [ left, top, SIDE_WIDTH, SHARES_HEIGHT ] );
@@ -339,7 +405,7 @@ function tradeColumn( pen: JunkPen, stock: JunkStockView, market: JunkView | nul
 			(profit < 0 ? "-" : "") + marketAmount( Math.abs( profit ) ),
 			profit === 0 ? DIM : profit < 0 ? REFUSED : OK
 		],
-		[ "Cash-out fee", `${market?.feePercent ?? 0}%`, DIM ]
+		[ "Cash-out fee", `${market.feePercent}%`, DIM ]
 	];
 	rows.forEach( ( [caption, value, color], i ) => {
 		line( pen, [ inner, top + 6 + i * ROW_HEIGHT, width, ROW_HEIGHT ], caption, value, color );
@@ -347,22 +413,35 @@ function tradeColumn( pen: JunkPen, stock: JunkStockView, market: JunkView | nul
 	top += SHARES_HEIGHT + SECTION_GAP;
 	pen.text( "Hand in junk", [ inner, top, width, ROW_HEIGHT ], GOLD );
 	pen.text(
-		stock.items ?
-			`${marketAmount( stock.items )} in your bag, worth ${marketAmount( stock.value )} gold` :
+		market.items ?
+			`${marketAmount( market.items )} in your bag, worth ${marketAmount( market.value )} gold` :
 			"None in your bag",
 		[ inner, top + ROW_HEIGHT, width, ROW_HEIGHT ],
-		stock.items ? pen.frame.white : DIM
+		market.items ? pen.frame.white : DIM
 	);
-	pen.button( "junk-deposit", "Trade all for shares", inner, top + 2 * ROW_HEIGHT + 4, width, busy || !stock.items );
+	pen.button(
+		"junk-deposit",
+		central ? "Split over all five towns" : `Trade all for ${STOCK_NAMES[stock.key]} shares`,
+		inner,
+		top + 2 * ROW_HEIGHT + 4,
+		width,
+		busy || !market.items
+	);
 	top += DEPOSIT_HEIGHT + SECTION_GAP;
-	if ( market?.goldBuys ) {
+	if ( market.goldBuys ) {
 		const able = Number( view.game.progression?.gold ?? 0 ) > 0;
 		amountRow( pen, top, "Buy with gold", "buy", "Gold to spend", busy, able );
 	} else {
 		pen.text( "Buy with gold", [ inner, top, width, ROW_HEIGHT ], DIM );
 		pen.text( "Not open yet: hand in junk for shares", [ inner, top + ROW_HEIGHT, width, ROW_HEIGHT ], DIM );
 	}
-	amountRow( pen, top + AMOUNT_HEIGHT, "Cash out", "sell", "Shares to sell", busy, stock.shares > 0 );
+	top += AMOUNT_HEIGHT;
+	if ( central ) {
+		pen.text( "Cash out", [ inner, top, width, ROW_HEIGHT ], GOLD );
+		pen.button( "junk-sell", "Sell every share", inner, top + ROW_HEIGHT + 2, width, busy || !stock.shares );
+	} else {
+		amountRow( pen, top, "Cash out", "sell", "Shares to sell", busy, stock.shares > 0 );
+	}
 }
 
 /*

@@ -609,6 +609,9 @@ func (rt *Runtime) applyCommerce(division string, c *enterworld.Character, q wir
 	// The folded Devil's Spirit goods cost Activity Honor (#5860): their
 	// spend is told by the honor notice above, like every honor price.
 	rt.collectFortressTax(division, npc, s.collected)
+	if s.spent > 0 {
+		rt.earnForTown(division, npc.Codename, s.spent)
+	}
 	return result
 }
 

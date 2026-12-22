@@ -104,6 +104,9 @@ type gameWorldApplication struct {
 	// certificateWatch is the served WebTransport pair's staff alert
 	// (ops only, #1447); it reports nothing outside the public posture.
 	certificateWatch *transport.CertificateWatch
+	// junkMarket is the towns' stocks (port-only, custom, SRO_JUNK_MARKET);
+	// nil off.
+	junkMarket *action.JunkMarketDesk
 	// vpnBlock is the SRO_VPN_BLOCK address lists the transport asks at
 	// HELLO (port-only, not native); nil while the switch is off.
 	vpnBlock *vpnblock.List
@@ -531,7 +534,8 @@ func newGameWorldApplication(
 	// native, SRO_CONSIGNMENT): the desk the website's routes use.
 	wireGameMarket(gameplay, ts.Hub, authority.store, ownedShard.ID)
 	// Port-only, custom (SRO_JUNK_MARKET): wiring_junkmarket.go.
-	if err := wireJunkMarket(gameplay, authority.store, ownedShard.ID); err != nil {
+	application.junkMarket, err = wireJunkMarket(gameplay, authority.store, ownedShard.ID)
+	if err != nil {
 		return nil, err
 	}
 	// A finished Halloween window's boxes leave characters who never
@@ -632,6 +636,7 @@ func (application *gameWorldApplication) Run(ctx context.Context) error {
 	}
 	application.ledgers.run(group, groupContext)
 	application.goMarketExpiry(groupContext, group)
+	application.goJunkMarket(groupContext, group)
 	application.goReferralSweep(groupContext, group)
 	if application.mutes != nil {
 		group.Go(func() error {

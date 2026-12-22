@@ -27,14 +27,14 @@ const GORI = 77;
 test("one quote or trade waits at a time, and a view never holds it up", () => {
 	const market = createJunkMarket();
 	/** @type {JunkOrder} */
-	const order = { kind: "buy", stock: "arrows", amount: 1500 };
-	const sent = defined( market.request( { op: "view", stock: "arrows", range: "day" }, 0 ), "view" );
+	const order = { kind: "buy", stock: "jangan", amount: 1500 };
+	const sent = defined( market.request( { op: "view", stock: "jangan", range: "day" }, 0 ), "view" );
 	assert.equal( sent.opcode, 23 );
 	const quote = defined( market.request( { op: "quote", npc: GORI, range: "day", order }, 1 ), "quote" );
 	assert.deepEqual( decode( quote.payload ), {
 		op: "quote",
 		npc: GORI,
-		stock: "arrows",
+		stock: "jangan",
 		range: "day",
 		kind: "buy",
 		amount: 1500
@@ -42,7 +42,7 @@ test("one quote or trade waits at a time, and a view never holds it up", () => {
 	assert.equal( market.request( { op: "quote", npc: GORI, range: "day", order }, 2 ), null, "a double click" );
 	market.receive( answer( "view", { view: view() } ) );
 	assert.equal( market.state().pending, "quote", "the late view is taken and the quote still waits" );
-	assert.equal( market.state().view?.stocks.length, 3 );
+	assert.equal( market.state().view?.stocks.length, 6 );
 	market.receive( answer( "quote", { quote: trade( "buy" ) } ) );
 	assert.equal( market.state().pending, null );
 	assert.equal( market.state().notice?.trade?.shares, 990 );
@@ -60,11 +60,11 @@ test("a malformed answer costs the window its request and nothing else", () => {
 			answer( "view", { view: { ...view(), stocks: [ stock( "silk" ) ] } } ),
 			answer( "quote", { quote: trade( "buy", { gold: -1 } ) } ),
 			answer( "short", {} ),
-			encode( { version: 2, op: "view", ok: true, view: view() } ),
+			encode( { version: 1, op: "view", ok: true, view: view() } ),
 			new Uint8Array( [ 0xff ] )
 		]
 	) {
-		market.request( { op: "view", stock: "arrows", range: "day" }, 0 );
+		market.request( { op: "view", stock: "jangan", range: "day" }, 0 );
 		market.receiveContained( bad );
 		assert.equal( market.state().view, shown );
 		assert.equal( market.state().pending, null );
@@ -79,7 +79,7 @@ test("an amount the server would refuse is never sent", () => {
 				op: "quote",
 				npc: GORI,
 				range: "day",
-				order: { kind: "buy", stock: "arrows", amount }
+				order: { kind: "buy", stock: "jangan", amount }
 			} )
 		);
 	}
@@ -183,12 +183,13 @@ function draw( d ) {
 
 test("a trade is only sent after its quote is confirmed, and a moved market asks again", () => {
 	const d = desk();
-	assert.deepEqual( d.click( "junk-open" ), [ { op: "view", stock: "arrows", range: "day" } ] );
+	assert.deepEqual( d.click( "junk-open" ), [ { op: "view", stock: "index", range: "day" } ] );
+	assert.deepEqual( d.click( "junk-stock:jangan" ), [ { op: "view", stock: "jangan", range: "day" } ] );
 	d.answer( answer( "view", { view: view() } ) );
 	assert.equal( draw( d ).control( "junk-buy" ).disabled, true, "nothing typed yet" );
 	d.click( "junk-buy-max" );
 	/** @type {JunkOrder} */
-	const order = { kind: "buy", stock: "arrows", amount: 5000 };
+	const order = { kind: "buy", stock: "jangan", amount: 5000 };
 	assert.deepEqual( d.click( "junk-buy" ), [ { op: "quote", npc: GORI, range: "day", order } ] );
 	assert.deepEqual( d.answer( answer( "quote", { quote: trade( "buy" ) } ) ), [], "a quote alone trades nothing" );
 	assert.deepEqual( d.click( "junk-deposit" ), [], "the question is modal" );
@@ -217,11 +218,11 @@ test("a quote for a question the player left behind opens nothing", () => {
 test("the open window keeps its numbers fresh and closes with the world", () => {
 	const d = desk();
 	d.click( "junk-open" );
-	d.answer( answer( "view", { view: view() } ) );
+	d.answer( answer( "view", { view: view( "index" ) } ) );
 	assert.deepEqual( d.wait( JUNK_REFRESH_MS - 1 ), [] );
 	assert.equal( d.wait( 1 ).length, 1 );
-	d.answer( answer( "view", { view: view() } ) );
-	assert.deepEqual( d.click( "junk-range:week" ), [ { op: "view", stock: "arrows", range: "week" } ] );
+	d.answer( answer( "view", { view: view( "index" ) } ) );
+	assert.deepEqual( d.click( "junk-range:week" ), [ { op: "view", stock: "index", range: "week" } ] );
 	d.hud.observe( d.game(), false, 0 );
 	assert.equal( d.hud.isOpen(), false );
 });
@@ -229,15 +230,37 @@ test("the open window keeps its numbers fresh and closes with the world", () => 
 test("the graph spans its panel, highest price on top, and says each time's price", () => {
 	const d = desk();
 	d.click( "junk-open" );
+	d.click( "junk-stock:jangan" );
 	d.answer( answer( "view", { view: view() } ) );
 	const drawn = draw( d ), steps = drawn.rects.filter( rect => rect.r[3] === 2 && rect.color[3] === 1 );
 	const [flat, high, end] = steps.map( rect => rect.r );
 	assert.equal( steps.length, 3, "equal neighbours share one step" );
 	assert.ok( defined( high )[1] < defined( end )[1] && defined( end )[1] < defined( flat )[1] );
 	assert.equal( defined( flat )[0] + defined( flat )[2], defined( high )[0], "no gap between steps" );
-	assert.ok( drawn.texts.includes( "1.50 gold a share" ) && drawn.texts.includes( "+25.0% in 24 hours" ) );
+	assert.ok( drawn.texts.includes( "1.50 gold a share" ) && drawn.texts.includes( "+25.0% in 24 h" ) );
 	assert.equal( drawn.control( "junk-point:23" ).helpText, "now: 1.50 gold" );
 
 	d.answer( answer( "view", { view: { ...view(), graph: { ...view().graph, points: [ 0, 0 ] } } } ) );
 	assert.ok( draw( d ).rects.every( rect => rect.r.every( Number.isFinite ) ), "a flat graph still draws" );
+});
+
+test("the central market lists the towns, and trades all of them at once", () => {
+	const d = desk();
+	d.click( "junk-open" );
+	const towns = view( "index" ).stocks.map( ( row, i ) =>
+		row.key === "index" ? { ...row, shares: 5000 } : { ...row, price: 200 + i, worth: 10 + i }
+	);
+	d.answer( answer( "view", { view: { ...view( "index" ), stocks: towns } } ) );
+	const drawn = draw( d );
+	for ( const text of [ "1.50 gold on average", "Hotan", "2.02", "+68.3%", "12" ] ) {
+		assert.ok( drawn.texts.includes( text ), text );
+	}
+	assert.equal( drawn.control( "junk-sell-amount" ), undefined, "there is no number to type" );
+	assert.deepEqual( d.click( "junk-sell" ), [
+		{ op: "quote", npc: GORI, range: "day", order: { kind: "sell", stock: "index", amount: 5000 } }
+	] );
+	d.answer( refusal( "quote", "shares" ) );
+	assert.deepEqual( d.click( "junk-deposit" ), [
+		{ op: "quote", npc: GORI, range: "day", order: { kind: "deposit", stock: "index", amount: 0 } }
+	] );
 });

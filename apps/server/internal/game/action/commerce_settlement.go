@@ -78,7 +78,11 @@ type commerceSettlement struct {
 	// minus the untaxed one): the purchase charge or the trade goods
 	// sale. An ordinary item sale collects nothing; no sale path in the
 	// original accrues fortress tax.
-	collected      int64
+	collected int64
+	// spent is the gold an ordinary purchase paid, fortress tax included:
+	// what the town's stock earns its part of (earnForTown). Trade goods
+	// are a caravan's cargo that sells again, and count nothing.
+	spent          int64
 	guildPointCost uint64
 	honorCost      uint64
 	honorSource    string
@@ -145,6 +149,7 @@ func (s *commerceSettlement) settle(pool *domain.TradeRewardPool) bool {
 	}
 	s.balance = goldOf(c)
 	s.collected = 0
+	s.spent = 0
 	s.guildPointCost = 0
 	s.honorCost = 0
 	s.jobWarSold = jobWarSale{}
@@ -341,6 +346,9 @@ func (s *commerceSettlement) buy() bool {
 		return false
 	}
 	s.balance -= cost
+	if !s.boughtGoods {
+		s.spent = int64(cost)
+	}
 	if s.boughtGoods && len(contents) == 1 {
 		s.recordCargo(contents[0], cost)
 	}

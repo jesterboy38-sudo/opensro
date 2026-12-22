@@ -9,15 +9,22 @@ ways, JSON like the consignment market's: a request names an op, the answer
 names the same op. The server only ever answers, so a client that does not
 know the frame never receives one.
 
-	view   the stocks, the account's shares, the junk in the bag, a graph
+	view   the towns, the account's shares, the junk in the bag, a graph
 	quote  what a trade would do now, with the stock's version
 	trade  the quoted trade; a stock that changed since refuses "moved"
+
+An order names a town, or the central market ("index") for all of them at
+once: a purchase is split evenly and a cash-out sells everything.
 
 A quote and a trade need Gori in reach. The curve is domain/junkmarket.go's,
 the list of junk game/junkmarket's, and the settlement one store transaction
 (data/store/junkmarket.go). The character is always the session's own; the
 price, the junk's value and the fee are worked out here and never read from
 the request, which only repeats what the player agreed to.
+
+A purchase from a town's shop pays a part of its price to that town's stock
+(earnForTown). It is a part of gold the shop just took out of the game, so the
+market still makes none.
 
 ===========================================================================
 */
@@ -48,7 +55,7 @@ const opJunkMarket = 23
 const maxJunkRequest = 256
 
 // junkAnswerVersion is the answer layout.
-const junkAnswerVersion = 1
+const junkAnswerVersion = 2
 
 // junkDayMs is the stretch the window's change and volume look back on.
 const junkDayMs = int64(24 * 60 * 60 * 1000)
@@ -87,6 +94,7 @@ type JunkMarketStore interface {
 	JunkHoldings(division, account string) (map[string]domain.JunkHolding, error)
 	JunkBars(division, stock string, fromMs int64) ([]domain.JunkBar, error)
 	JunkTrade(req domain.JunkTradeRequest) (domain.JunkTrade, error)
+	JunkEarn(division, stock string, gold int64) error
 }
 
 /*
@@ -103,9 +111,10 @@ type JunkMarketDesk struct {
 ================
 junkRequest
 
-One window request. Stock and Range pick the graph of every answer that
+One window request. Stock is a town's or the index. Stock and Range pick the graph of every answer that
 carries a view. Kind and Amount are a trade's: gold for a buy, shares for a
-sale, unread for a deposit, which takes all of that junk in the bag. Version
+sale of one town, unread for a deposit, which takes all of the junk in the
+bag. Version
 and Expect repeat the quote the player confirmed.
 ================
 */
@@ -124,10 +133,11 @@ type junkRequest struct {
 ================
 junkStockView
 
-One stock's tab. Prices count in 1/domain.JunkPriceScale gold. Before is the
+One town's row, or the index's: the average price and the sums of the rest.
+Prices count in 1/domain.JunkPriceScale gold. Before is the
 price a day ago, Volume the gold traded since. Worth is what cashing out
-every share would pay now, after the fee. Items and Value are the junk in
-the bag.
+every share would pay now, after the fee. Coming is what the town earned and
+has not paid to its shares yet.
 ================
 */
 type junkStockView struct {
@@ -139,8 +149,7 @@ type junkStockView struct {
 	Shares int64  `json:"shares"`
 	Cost   int64  `json:"cost"`
 	Worth  int64  `json:"worth"`
-	Items  int64  `json:"items"`
-	Value  int64  `json:"value"`
+	Coming int64  `json:"coming"`
 }
 
 /*
@@ -160,21 +169,26 @@ type junkGraphView struct {
 ================
 junkView
 
-GoldBuys tells the window whether shares can be bought with gold.
+Stocks holds the towns and the index after them. Items and Value are the junk
+in the bag. GoldBuys tells the window whether shares can be bought with gold.
 ================
 */
 type junkView struct {
-	FeePercent int64           `json:"feePercent"`
-	GoldBuys   bool            `json:"goldBuys"`
-	Stocks     []junkStockView `json:"stocks"`
-	Graph      junkGraphView   `json:"graph"`
+	FeePercent    int64           `json:"feePercent"`
+	CutPercent    int64           `json:"cutPercent"`
+	GrowthPercent int64           `json:"growthPercent"`
+	GoldBuys      bool            `json:"goldBuys"`
+	Items         int64           `json:"items"`
+	Value         int64           `json:"value"`
+	Stocks        []junkStockView `json:"stocks"`
+	Graph         junkGraphView   `json:"graph"`
 }
 
 /*
 ================
 junkTradeView
 
-A trade as quoted or as settled. Gold is before the fee, Price the stock's
+A trade as quoted or as settled, with the version it was quoted at. Gold is before the fee, Price the stock's
 after it.
 ================
 */
@@ -288,11 +302,7 @@ func decodeJunkRequest(payload []byte) (junkRequest, bool) {
 	if err := decoder.Decode(&request); err != nil || decoder.More() {
 		return request, false
 	}
-	known := false
-	for _, key := range junkmarket.Stocks {
-		known = known || key == request.Stock
-	}
-	if _, _, ranged := junkmarket.RangeSpan(request.Range); !known || !ranged {
+	if _, _, ranged := junkmarket.RangeSpan(request.Range); !ranged || junkmarket.StocksOf(request.Stock) == nil {
 		return request, false
 	}
 	if request.Amount < 0 || request.Version < 0 || request.Expect < 0 {
@@ -369,17 +379,17 @@ func (rt *Runtime) junkBrokerInReach(division string, c *enterworld.Character, g
 ================
 junkValue
 
-What a bag row is worth as junk of a stock, or ok false for a row the market
+What a bag row is worth as junk, or ok false for a row the market
 does not take: a worn item, one that is bound, rented, earned or handed out
 free, and one a merchant would not pay for. The price is the merchant's own
 before any fortress tax, so every town's Gori pays the same.
 ================
 */
-func (rt *Runtime) junkValue(c *enterworld.Character, row enterworld.InventoryRow, stock string) (int64, bool) {
+func (rt *Runtime) junkValue(c *enterworld.Character, row enterworld.InventoryRow) (int64, bool) {
 	if row.Slot < int64(inventory.EquipmentSlotEnd) || row.Slot >= int64(inventory.BagEnd(c)) || row.StackCount < 1 {
 		return 0, false
 	}
-	if junkmarket.StockOf(row.Codename) != stock || enterworld.FreeGrantItem(row.Codename) {
+	if !junkmarket.IsJunk(row.Codename) || enterworld.FreeGrantItem(row.Codename) {
 		return 0, false
 	}
 	if row.ForgeBound || row.CharacterBound || row.EarnedBought || row.RewardSale || row.AccountSupply ||
@@ -401,12 +411,12 @@ func (rt *Runtime) junkValue(c *enterworld.Character, row enterworld.InventoryRo
 ================
 junkBag
 
-The count and the worth of a stock's junk in the bag.
+The count and the worth of the junk in the bag.
 ================
 */
-func (rt *Runtime) junkBag(c *enterworld.Character, stock string) (items, value int64) {
+func (rt *Runtime) junkBag(c *enterworld.Character) (items, value int64) {
 	for _, row := range c.MissionInventory {
-		if gold, ok := rt.junkValue(c, row, stock); ok {
+		if gold, ok := rt.junkValue(c, row); ok {
 			items, value = items+row.StackCount, value+gold
 		}
 	}
@@ -416,39 +426,69 @@ func (rt *Runtime) junkBag(c *enterworld.Character, stock string) (items, value 
 /*
 ================
 junkViewOf
+
+The towns' rows, their average after them, and the graph of the stock the
+request names.
 ================
 */
 func (rt *Runtime) junkViewOf(division string, c *enterworld.Character, request junkRequest) (*junkView, error) {
 	desk, nowMs := rt.JunkMarket, rt.Now().UnixMilli()
-	stocks, err := desk.Store.JunkStocks(division)
+	legs, err := rt.junkLegs(division, c, junkmarket.Stocks[:])
 	if err != nil {
 		return nil, err
 	}
-	held, err := desk.Store.JunkHoldings(division, c.AccountID)
-	if err != nil {
-		return nil, err
-	}
-	view := &junkView{FeePercent: desk.Rules.FeePercent, GoldBuys: desk.Rules.GoldBuys, Stocks: make([]junkStockView, 0, len(junkmarket.Stocks))}
-	for _, key := range junkmarket.Stocks {
-		stock, open := stocks[key]
-		if !open {
-			return nil, domain.ErrJunkUnavailable
-		}
-		row, err := rt.junkStockViewOf(c, stock, held[key], nowMs)
+	stepMs, points, _ := junkmarket.RangeSpan(request.Range)
+	view := &junkView{FeePercent: desk.Rules.FeePercent, CutPercent: desk.Rules.CutPercent, GrowthPercent: desk.Rules.GrowthPercent,
+		GoldBuys: desk.Rules.GoldBuys, Stocks: make([]junkStockView, 0, len(legs)+1),
+		Graph: junkGraphView{Stock: request.Stock, Range: request.Range, StepMs: stepMs, EndMs: nowMs}}
+	view.Items, view.Value = rt.junkBag(c)
+	var graphs [][]int64
+	for _, leg := range legs {
+		stock := leg.Stock
+		row, err := rt.junkStockViewOf(leg, nowMs)
 		if err != nil {
 			return nil, err
 		}
 		view.Stocks = append(view.Stocks, row)
+		if request.Stock != stock.Key && request.Stock != domain.JunkIndex {
+			continue
+		}
+		bars, err := desk.Store.JunkBars(division, stock.Key, nowMs-int64(points)*stepMs)
+		if err != nil {
+			return nil, err
+		}
+		graphs = append(graphs, junkmarket.GraphOf(bars, stock.Start, stock.Price(), nowMs, stepMs, points))
 	}
-	stepMs, points, _ := junkmarket.RangeSpan(request.Range)
-	bars, err := desk.Store.JunkBars(division, request.Stock, nowMs-int64(points)*stepMs)
+	view.Stocks = append(view.Stocks, junkIndexView(view.Stocks))
+	view.Graph.Points = junkmarket.AverageGraph(graphs)
+	return view, nil
+}
+
+/*
+================
+junkLegs
+
+The named stocks as they stand, with the account's shares of each.
+================
+*/
+func (rt *Runtime) junkLegs(division string, c *enterworld.Character, keys []string) ([]domain.JunkLeg, error) {
+	stocks, err := rt.JunkMarket.Store.JunkStocks(division)
 	if err != nil {
 		return nil, err
 	}
-	stock := stocks[request.Stock]
-	view.Graph = junkGraphView{Stock: request.Stock, Range: request.Range, StepMs: stepMs, EndMs: nowMs,
-		Points: junkmarket.GraphOf(bars, stock.Start, stock.Price(), nowMs, stepMs, points)}
-	return view, nil
+	held, err := rt.JunkMarket.Store.JunkHoldings(division, c.AccountID)
+	if err != nil {
+		return nil, err
+	}
+	legs := make([]domain.JunkLeg, len(keys))
+	for i, key := range keys {
+		stock, open := stocks[key]
+		if !open {
+			return nil, domain.ErrJunkUnavailable
+		}
+		legs[i] = domain.JunkLeg{Stock: stock, Holding: held[key]}
+	}
+	return legs, nil
 }
 
 /*
@@ -456,13 +496,13 @@ func (rt *Runtime) junkViewOf(division string, c *enterworld.Character, request 
 junkStockViewOf
 ================
 */
-func (rt *Runtime) junkStockViewOf(c *enterworld.Character, stock domain.JunkStock, held domain.JunkHolding, nowMs int64) (junkStockView, error) {
-	fromMs := nowMs - junkDayMs
+func (rt *Runtime) junkStockViewOf(leg domain.JunkLeg, nowMs int64) (junkStockView, error) {
+	stock, held, fromMs := leg.Stock, leg.Holding, nowMs-junkDayMs
 	bars, err := rt.JunkMarket.Store.JunkBars(stock.Division, stock.Key, fromMs)
 	if err != nil {
 		return junkStockView{}, err
 	}
-	view := junkStockView{Key: stock.Key, Price: stock.Price(), Pot: stock.Pot, Shares: held.Shares, Cost: held.Cost,
+	view := junkStockView{Key: stock.Key, Price: stock.Price(), Pot: stock.Pot, Shares: held.Shares, Cost: held.Cost, Coming: stock.Reserve,
 		Before: stock.Start * domain.JunkPriceScale, Volume: junkmarket.VolumeSince(bars, fromMs)}
 	if len(bars) > 0 && bars[0].AtMs < fromMs {
 		view.Before = bars[0].Price
@@ -471,8 +511,53 @@ func (rt *Runtime) junkStockViewOf(c *enterworld.Character, stock domain.JunkSto
 		gold := stock.Proceeds(held.Shares)
 		view.Worth = gold - domain.JunkFee(gold, rt.JunkMarket.Rules.FeePercent)
 	}
-	view.Items, view.Value = rt.junkBag(c, stock.Key)
 	return view, nil
+}
+
+/*
+================
+junkIndexView
+================
+*/
+func junkIndexView(towns []junkStockView) junkStockView {
+	index := junkStockView{Key: domain.JunkIndex}
+	for _, town := range towns {
+		index.Price += town.Price
+		index.Before += town.Before
+		index.Pot += town.Pot
+		index.Volume += town.Volume
+		index.Shares += town.Shares
+		index.Cost += town.Cost
+		index.Worth += town.Worth
+		index.Coming += town.Coming
+	}
+	index.Price /= int64(len(towns))
+	index.Before /= int64(len(towns))
+	return index
+}
+
+/*
+================
+earnForTown
+
+Pays a town's stock its part of what one of its shops just took in gold. The
+sale has committed; a fault here is logged and costs the town that part.
+================
+*/
+func (rt *Runtime) earnForTown(division, npcCodename string, gold int64) {
+	town := junkmarket.TownOf(npcCodename)
+	if rt.JunkMarket == nil || town == "" {
+		return
+	}
+	// Hundreds first: no price times a percent leaves int64 this way.
+	percent := rt.JunkMarket.Rules.CutPercent
+	part := gold/100*percent + gold%100*percent/100
+	if part < 1 {
+		return
+	}
+	if err := rt.JunkMarket.Store.JunkEarn(division, town, part); err != nil {
+		log.Errorf("action: %s's stock missed %d gold of a sale: %v", town, part, err)
+	}
 }
 
 //============================================================================
@@ -481,47 +566,42 @@ func (rt *Runtime) junkStockViewOf(c *enterworld.Character, stock domain.JunkSto
 ================
 junkQuote
 
-What the trade would do at the stock's price now. The curve, the junk's
-value and the refusals are the settlement's own, so a quote the player
-confirms settles exactly as shown or refuses.
+What the order would do now. The price, the junk's value and the refusals are
+the settlement's own, so a quote the player confirms settles as shown, but for
+a minute's earnings, or refuses.
 ================
 */
 func (rt *Runtime) junkQuote(division string, c *enterworld.Character, request junkRequest) OpResult {
-	stocks, err := rt.JunkMarket.Store.JunkStocks(division)
+	legs, err := rt.junkLegs(division, c, junkmarket.StocksOf(request.Stock))
 	if err != nil {
 		return junkRefusalOf(request.Op, err)
 	}
-	stock, open := stocks[request.Stock]
-	if !open {
-		return junkRefusal(request.Op, junkRefusedUnavailable)
-	}
-	var trade domain.JunkTrade
+	rules := rt.JunkMarket.Rules
+	order := domain.JunkOrder{Stock: request.Stock, Kind: request.Kind, FeePercent: rules.FeePercent,
+		GrowthPercent: rules.GrowthPercent, NowMs: rt.Now().UnixMilli()}
 	switch request.Kind {
 	case domain.JunkBuy:
 		if uint64(request.Amount) > goldOf(c) {
 			return junkRefusal(request.Op, junkRefusedFunds)
 		}
-		_, trade, err = stock.Buy(request.Amount)
+		order.Gold = request.Amount
 	case domain.JunkDeposit:
-		items, value := rt.junkBag(c, stock.Key)
-		if items == 0 {
+		order.Items, order.Gold = rt.junkBag(c)
+		if order.Items == 0 {
 			return junkRefusal(request.Op, junkRefusedNothing)
 		}
-		_, trade, err = stock.Deposit(value, items)
 	case domain.JunkSell:
-		held, heldErr := rt.JunkMarket.Store.JunkHoldings(division, c.AccountID)
-		if heldErr != nil {
-			return junkRefusalOf(request.Op, heldErr)
-		}
-		if request.Amount > held[stock.Key].Shares {
-			return junkRefusal(request.Op, junkRefusedShares)
-		}
-		_, trade, err = stock.Sell(request.Amount, rt.JunkMarket.Rules.FeePercent)
+		order.Shares = request.Amount
 	}
+	var version int64
+	for _, leg := range legs {
+		version += leg.Stock.Version
+	}
+	trade, err := order.Settle(legs)
 	if err != nil {
 		return junkRefusalOf(request.Op, err)
 	}
-	return OpResult{Frames: []wire.Frame{junkFrame(junkAnswer{Op: request.Op, OK: true, Quote: junkTradeViewOf(trade, stock.Version)})}}
+	return OpResult{Frames: []wire.Frame{junkFrame(junkAnswer{Op: request.Op, OK: true, Quote: junkTradeViewOf(trade, version)})}}
 }
 
 /*
@@ -545,8 +625,10 @@ out rather than told as a refusal.
 ================
 */
 func (rt *Runtime) junkTrade(division string, c *enterworld.Character, request junkRequest) OpResult {
-	order := domain.JunkTradeRequest{Character: c, Stock: request.Stock, Kind: request.Kind, Version: request.Version,
-		Expect: request.Expect, FeePercent: rt.JunkMarket.Rules.FeePercent, BarMs: junkmarket.BarMs}
+	rules := rt.JunkMarket.Rules
+	order := domain.JunkTradeRequest{Character: c, Stock: request.Stock, Stocks: junkmarket.StocksOf(request.Stock),
+		Kind: request.Kind, Version: request.Version, Expect: request.Expect, FeePercent: rules.FeePercent,
+		GrowthPercent: rules.GrowthPercent, BarMs: junkmarket.BarMs}
 	switch request.Kind {
 	case domain.JunkBuy:
 		order.Gold = request.Amount
@@ -555,7 +637,7 @@ func (rt *Runtime) junkTrade(division string, c *enterworld.Character, request j
 	case domain.JunkDeposit:
 		// Any item operation supersedes a pickup approach in flight.
 		rt.Pending.Clear(grounditem.PendingKey(division, c.Name))
-		order.Value = func(row domain.InventoryRow) (int64, bool) { return rt.junkValue(c, row, request.Stock) }
+		order.Value = func(row domain.InventoryRow) (int64, bool) { return rt.junkValue(c, row) }
 	}
 	trade, err := rt.JunkMarket.Store.JunkTrade(order)
 	if err != nil {
@@ -570,7 +652,7 @@ func (rt *Runtime) junkTrade(division string, c *enterworld.Character, request j
 	} else {
 		frames = append(frames, goldFrame(c))
 	}
-	answer := junkAnswer{Op: request.Op, OK: true, Trade: junkTradeViewOf(trade, request.Version+1)}
+	answer := junkAnswer{Op: request.Op, OK: true, Trade: junkTradeViewOf(trade, request.Version)}
 	view, err := rt.junkViewOf(division, c, request)
 	if err != nil {
 		log.Errorf("action: junk market view after a trade failed: %v", err)

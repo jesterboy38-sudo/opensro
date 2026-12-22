@@ -6,12 +6,14 @@ junk-market.ts - the junk market's publication
 Port-only, custom (SRO_JUNK_MARKET on the server, published to the client at
 world entry): the original game has no such market. The worker decodes Gori's
 answers into these shapes and the window reads them. Prices count in
-hundredths of a gold coin, everything else in whole coins or shares.
+hundredths of a gold coin, everything else in whole coins or shares. A stock is
+a town, or "index" for the central market: the average price of the five towns
+and the sums of the rest.
 
 ===========================================================================
 */
 
-export type JunkStockKey = "arrows" | "bolts" | "stones";
+export type JunkStockKey = "index" | "jangan" | "donwhang" | "hotan" | "samarkand" | "constantinople";
 export type JunkRange = "day" | "week";
 export type JunkTradeKind = "buy" | "deposit" | "sell";
 export type JunkOp = "view" | "quote" | "trade";
@@ -21,7 +23,8 @@ export type JunkOp = "view" | "quote" | "trade";
 JunkOrder
 
 What a quote is asked for. amount is gold for a buy and shares for a sale; a
-deposit takes all of the stock's junk in the bag and leaves it at 0.
+deposit takes all of the junk in the bag and leaves it at 0. On the index a
+purchase is split over the towns and a sale sells every share.
 ================
 */
 export interface JunkOrder {
@@ -57,7 +60,7 @@ JunkStockView
 
 One stock: its price now and a day ago, the gold it holds and the gold traded
 in that day, the account's shares with what they cost and would pay out after
-the fee, and the junk of this kind in the bag.
+the fee, and the shop earnings that still wait to join the pot.
 ================
 */
 export interface JunkStockView {
@@ -69,8 +72,7 @@ export interface JunkStockView {
 	readonly shares: number;
 	readonly cost: number;
 	readonly worth: number;
-	readonly items: number;
-	readonly value: number;
+	readonly coming: number;
 }
 
 /*
@@ -92,12 +94,18 @@ export interface JunkGraph {
 ================
 JunkView
 
-goldBuys is false while the operator keeps buying with gold closed.
+cutPercent is the part of a town's shop sales its stock earns, growthPercent
+the most of it that joins the pot in a day. goldBuys is false while the operator
+keeps buying with gold closed. items and value are the junk in the bag.
 ================
 */
 export interface JunkView {
 	readonly feePercent: number;
+	readonly cutPercent: number;
+	readonly growthPercent: number;
 	readonly goldBuys: boolean;
+	readonly items: number;
+	readonly value: number;
 	readonly stocks: readonly JunkStockView[];
 	readonly graph: JunkGraph;
 }

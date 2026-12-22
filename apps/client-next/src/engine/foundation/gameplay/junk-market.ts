@@ -32,8 +32,8 @@ import { commerceInteger } from "./commerce";
 import { JUNK_MARKET_CONTROL } from "./commerce-controls";
 
 // The answer layout this client reads (action junkmarket.go junkAnswerVersion).
-const JUNK_ANSWER_VERSION = 1;
-// An answer is three stocks and at most a week of points.
+const JUNK_ANSWER_VERSION = 2;
+// An answer is six stocks and at most a week of points.
 const JUNK_ANSWER_LIMIT = 65536;
 const JUNK_POINT_LIMIT = 1024;
 const JUNK_ERROR_LIMIT = 32;
@@ -47,7 +47,7 @@ export const JUNK_AMOUNT_DIGITS = 12;
 // The parts of a coin a price counts in (domain JunkPriceScale).
 export const JUNK_PRICE_SCALE = 100;
 
-export const JUNK_STOCKS = [ "arrows", "bolts", "stones" ] as const;
+export const JUNK_STOCKS = [ "index", "jangan", "donwhang", "hotan", "samarkand", "constantinople" ] as const;
 export const JUNK_RANGES = [ "day", "week" ] as const;
 const JUNK_KINDS = [ "buy", "deposit", "sell" ] as const;
 const JUNK_OPS = [ "view", "quote", "trade" ] as const;
@@ -58,10 +58,10 @@ const JUNK_REFUSALS = {
 	"request": "That request could not be sent.",
 	"busy": "Close your stall or exchange first.",
 	"far": "Go back to Gori to trade.",
-	"amount": "That amount is too small.",
+	"amount": "That is too little. Try a larger amount.",
 	"funds": "You do not have enough gold.",
 	"shares": "You do not have that many shares.",
-	"nothing": "You have no junk of this kind in your inventory.",
+	"nothing": "You have no junk in your inventory.",
 	"moved": "The market changed. Check the new numbers.",
 	"full": "This stock cannot take any more gold.",
 	"closed": "Buying with gold is not open yet."
@@ -174,8 +174,7 @@ function decodeStock( value: unknown ): JunkStockView {
 		shares: count( s.shares ),
 		cost: count( s.cost ),
 		worth: count( s.worth ),
-		items: count( s.items ),
-		value: count( s.value )
+		coming: count( s.coming )
 	};
 }
 
@@ -210,7 +209,11 @@ function decodeView( value: unknown ): JunkView {
 	}
 	return {
 		feePercent: commerceInteger( v.feePercent, 100 ),
+		cutPercent: commerceInteger( v.cutPercent, 100 ),
+		growthPercent: commerceInteger( v.growthPercent, 100 ),
 		goldBuys: v.goldBuys === true,
+		items: count( v.items ),
+		value: count( v.value ),
 		stocks: v.stocks.map( decodeStock ),
 		graph: decodeGraph( v.graph )
 	};

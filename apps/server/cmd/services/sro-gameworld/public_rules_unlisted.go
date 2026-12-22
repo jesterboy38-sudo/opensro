@@ -47,7 +47,7 @@ var unlistedSettings = map[string]string{
 	action.EnvGMItemForge:                 "a GM command, not a rule players meet",
 	action.EnvGMWeather:                   "a GM command, not a rule players meet",
 	action.EnvCitySnow:                    "the towns' sky, seen in game, not a rule",
-	junkmarket.EnvRules:                   "the price and fee of the junk market rule, not a rule of its own",
+	junkmarket.EnvRules:                   "the price, fee and earnings of the junk market rule, not a rule of its own",
 	gmcommand.EnvGMModeration:             "GM moderation commands, not a rule players meet",
 	monster.EnvTrainingDummy:              "GM-only training targets",
 	simulation.EnvBetaUniqueRespawn:       "unique monster spawn timing is not published",
