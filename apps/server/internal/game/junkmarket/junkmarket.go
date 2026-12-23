@@ -61,15 +61,24 @@ const (
 )
 
 // The item codenames that can be junk; a shard takes only those its shops do
-// not sell (action/junkmarket.go). The magic stones are the ones that drop
-// everywhere: Luck, Steady (SOLID), Immortal (ATHANASIA) and Astral are left
-// out, as players keep those.
+// not sell (action/junkmarket.go). A stone and the tablet it is made from go
+// alike. The magic ones are those that drop everywhere: Luck, Steady (SOLID),
+// Immortal (ATHANASIA) and Astral are left out, as players keep those. The
+// tablets are the junk of high levels, whose stones a shop may sell.
 const (
-	attrStonePrefix = "ITEM_ETC_ARCHEMY_ATTRSTONE_"
-	magicPrefix     = "ITEM_ETC_ARCHEMY_MAGICSTONE_"
+	attrStonePrefix   = "ITEM_ETC_ARCHEMY_ATTRSTONE_"
+	attrTabletPrefix  = "ITEM_ETC_ARCHEMY_ATTRTABLET_"
+	magicStonePrefix  = "ITEM_ETC_ARCHEMY_MAGICSTONE_"
+	magicTabletPrefix = "ITEM_ETC_ARCHEMY_MAGICTABLET_"
+	speedTabletPrefix = "ITEM_ETC_ARCHEMY_POTIONTABLET_SPEED_"
 )
 
-var commonMagicStones = map[string]bool{
+// The special recovery potions (grains) monsters drop.
+var specialPotions = map[string]bool{
+	"ITEM_ETC_HP_SPOTION_01": true, "ITEM_ETC_MP_SPOTION_01": true, "ITEM_ETC_ALL_SPOTION_01": true,
+}
+
+var commonMagicKinds = map[string]bool{
 	"STR": true, "INT": true, "HP": true, "MP": true, "ER": true, "HR": true, "DUR": true, "EVADE_BLOCK": true,
 	"EVADE_CRITICAL": true, "FROSTBITE": true, "ESHOCK": true, "BURN": true, "POISON": true, "ZOMBIE": true,
 }
@@ -240,22 +249,31 @@ every smith sells them.
 ================
 */
 func IsJunk(codename string) bool {
-	if name, found := strings.CutPrefix(codename, attrStonePrefix); found {
-		return stoneKind(name) != ""
+	if specialPotions[codename] {
+		return true
 	}
-	name, found := strings.CutPrefix(codename, magicPrefix)
-	return found && commonMagicStones[stoneKind(name)]
+	for _, prefix := range [...]string{attrStonePrefix, attrTabletPrefix, speedTabletPrefix} {
+		if name, found := strings.CutPrefix(codename, prefix); found {
+			return prefix == speedTabletPrefix || alchemyKind(name) != ""
+		}
+	}
+	for _, prefix := range [...]string{magicStonePrefix, magicTabletPrefix} {
+		if name, found := strings.CutPrefix(codename, prefix); found {
+			return commonMagicKinds[alchemyKind(name)]
+		}
+	}
+	return false
 }
 
 /*
 ================
-stoneKind
+alchemyKind
 
-A stone's name without its degree ("STR_09" is STR), or "" when it carries
-none: an event or shop copy names itself otherwise.
+A stone's or tablet's name without its degree ("STR_09" is STR), or "" when it
+carries none: an event or shop copy names itself otherwise.
 ================
 */
-func stoneKind(name string) string {
+func alchemyKind(name string) string {
 	cut := strings.LastIndexByte(name, '_')
 	if cut < 1 {
 		return ""

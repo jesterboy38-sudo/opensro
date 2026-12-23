@@ -50,7 +50,8 @@ func TestJunkMarketTakesTheShippedJunk(t *testing.T) {
 		taken[ref.Codename] = true
 		t.Logf("%s %d", ref.Codename, value)
 	}
-	for _, codename := range []string{"ITEM_ETC_ARCHEMY_ATTRSTONE_PA_08", "ITEM_ETC_ARCHEMY_MAGICSTONE_STR_08"} {
+	for _, codename := range []string{"ITEM_ETC_ARCHEMY_ATTRSTONE_PA_08", "ITEM_ETC_ARCHEMY_MAGICSTONE_STR_08",
+		"ITEM_ETC_ARCHEMY_MAGICTABLET_STR_09", "ITEM_ETC_ARCHEMY_POTIONTABLET_SPEED_08", "ITEM_ETC_HP_SPOTION_01"} {
 		if !taken[codename] {
 			t.Errorf("%s is not taken", codename)
 		}

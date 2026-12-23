@@ -13,10 +13,11 @@ The later server places Gori in four of the towns. While the market is on he sta
 
 ## Junk (game/junkmarket)
 
-Every attribute stone and the magic stones that drop everywhere, unless an NPC of the shard sells that very stone for any
-currency: shares are earned with drops, never with bought goods. The market reads the shops' real stock, so where
-`SRO_SHOP_EXTRA_GOODS` sells the degree 9 and 10 stones, those are not taken. Arrows, bolts, Luck, Steady, Immortal and
-Astral stones, elixirs and tablets are not junk. A worn, bound, rented, earned or starter-kit item is
+Every attribute stone, the magic stones that drop everywhere, the tablets of both, the speed tablets and the special
+recovery potions (`ITEM_ETC_*_SPOTION_01`), unless an NPC of the shard sells that very item for any currency: shares are earned with drops, never with bought goods. The market reads the shops' real stock, so where
+`SRO_SHOP_EXTRA_GOODS` sells the degree 9 and 10 stones, those are not taken; the tablets
+are what high-level monsters still leave. Arrows, bolts, elixirs, and the Luck, Steady, Immortal and Astral stones and
+tablets are not junk. A worn, bound, rented, earned or starter-kit item is
 never taken, nor one a merchant would not pay for.
 
 ## Price and gold (domain/junkmarket.go)
