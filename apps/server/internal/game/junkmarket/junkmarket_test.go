@@ -36,6 +36,9 @@ func TestIsJunk(t *testing.T) {
 		"ITEM_ETC_ARCHEMY_REINFORCE_RECIPE_WEAPON_B": false,
 		"ITEM_ETC_ARCHEMY_ATTRTABLET_PA_08":          true,
 		"ITEM_ETC_ARCHEMY_MAGICTABLET_STR_09":        true,
+		"ITEM_ETC_ARCHEMY_MATERIAL_RM_ANTELOPE3":     true,
+		"ITEM_ETC_ARCHEMY_ELEMENT_WATER_08":          true,
+		"ITEM_ETC_ARCHEMY_RONDO_02":                  false,
 		"ITEM_ETC_ARCHEMY_MAGICTABLET_LUCK_09":       false,
 		"ITEM_ETC_ARCHEMY_POTIONTABLET_SPEED_05":     true,
 		"ITEM_ETC_ALL_SPOTION_01":                    true,
@@ -74,7 +77,7 @@ TestParseRules
 */
 func TestParseRules(t *testing.T) {
 	t.Parallel()
-	normal := Rules{Start: 1, Depth: 1_500_000, FeePercent: 5, CutPercent: 5, GrowthPercent: 10}
+	normal := Rules{Start: 1, Depth: 10_000_000, FeePercent: 5, CutPercent: 5, GrowthPercent: 10}
 	with := func(change func(*Rules)) Rules {
 		rules := normal
 		change(&rules)

@@ -13,12 +13,17 @@ The later server places Gori in four of the towns. While the market is on he sta
 
 ## Junk (game/junkmarket)
 
-Every attribute stone, the magic stones that drop everywhere, the tablets of both, the speed tablets and the special
-recovery potions (`ITEM_ETC_*_SPOTION_01`), unless an NPC of the shard sells that very item for any currency: shares are earned with drops, never with bought goods. The market reads the shops' real stock, so where
-`SRO_SHOP_EXTRA_GOODS` sells the degree 9 and 10 stones, those are not taken; the tablets
-are what high-level monsters still leave. Arrows, bolts, elixirs, and the Luck, Steady, Immortal and Astral stones and
-tablets are not junk. A worn, bound, rented, earned or starter-kit item is
-never taken, nor one a merchant would not pay for.
+Monster parts (`ITEM_ETC_ARCHEMY_MATERIAL_*`), alchemy elements (`ITEM_ETC_ARCHEMY_ELEMENT_*`), every attribute stone, the
+magic stones that drop everywhere, the tablets of both, the speed tablets and the special recovery potions
+(`ITEM_ETC_*_SPOTION_01`), unless an NPC of the shard sells that very item for any currency: shares are earned with drops,
+never with bought goods. The market reads the shops' real stock, so where `SRO_SHOP_EXTRA_GOODS` sells the degree 9 and 10
+stones, those are not taken; the tablets are what high-level monsters still leave.
+
+Breaking bought gear into elements is no way around that: the elements fetch about an eighth of the gear's price, a third
+at +12.
+
+Arrows, bolts, elixirs, rondos, and the Luck, Steady, Immortal and Astral stones and tablets are not junk. A worn, bound,
+rented, earned or starter-kit item is never taken, nor one a merchant would not pay for.
 
 ## Price and gold (domain/junkmarket.go)
 
@@ -53,7 +58,7 @@ out sells every share in every town. It holds nothing itself.
 
 ## Settings
 
-`SRO_JUNK_MARKET_RULES` replaces any of `start=1,depth=1500000,fee=5,cut=5,growth=10,gold=0`; a typo stops the boot while the
+`SRO_JUNK_MARKET_RULES` replaces any of `start=1,depth=10000000,fee=5,cut=5,growth=10,gold=0`; a typo stops the boot while the
 market is on.
 
 | Name     | Is                                                      | Bounds         |

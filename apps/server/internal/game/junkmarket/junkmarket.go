@@ -71,6 +71,9 @@ const (
 	magicStonePrefix  = "ITEM_ETC_ARCHEMY_MAGICSTONE_"
 	magicTabletPrefix = "ITEM_ETC_ARCHEMY_MAGICTABLET_"
 	speedTabletPrefix = "ITEM_ETC_ARCHEMY_POTIONTABLET_SPEED_"
+	// The monster parts, and the elements a rondo breaks gear and parts into.
+	materialPrefix = "ITEM_ETC_ARCHEMY_MATERIAL_"
+	elementPrefix  = "ITEM_ETC_ARCHEMY_ELEMENT_"
 )
 
 // The special recovery potions (grains) monsters drop.
@@ -83,12 +86,13 @@ var commonMagicKinds = map[string]bool{
 	"EVADE_CRITICAL": true, "FROSTBITE": true, "ESHOCK": true, "BURN": true, "POISON": true, "ZOMBIE": true,
 }
 
-// The default rules, and the bounds a setting is held to. The depth is about
-// fifty stones of the 8th degree (3,750 to 62,561 gold each in the shipped
-// data): one player's haul moves a price and does not run away with it.
+// The default rules, and the bounds a setting is held to. The depth is
+// several full bags of monster parts, a stack of 250 of which is worth about
+// 0.1 to 0.3 million gold in the shipped data: one player's haul moves a price
+// and does not run away with it.
 const (
 	defaultStart  = 1
-	defaultDepth  = 1_500_000
+	defaultDepth  = 10_000_000
 	defaultFee    = 5
 	defaultCut    = 5
 	defaultGrowth = 10
@@ -144,7 +148,7 @@ func Enabled(value string) bool {
 ================
 ParseRules
 
-"start=1,depth=1500000,fee=5,cut=5,growth=10,gold=0", any subset; an unknown
+"start=1,depth=10000000,fee=5,cut=5,growth=10,gold=0", any subset; an unknown
 name, a repeated one or a number out of bounds is an error, so a typo stops
 the boot.
 ================
@@ -252,9 +256,14 @@ func IsJunk(codename string) bool {
 	if specialPotions[codename] {
 		return true
 	}
-	for _, prefix := range [...]string{attrStonePrefix, attrTabletPrefix, speedTabletPrefix} {
+	for _, prefix := range [...]string{speedTabletPrefix, materialPrefix, elementPrefix} {
+		if strings.HasPrefix(codename, prefix) {
+			return true
+		}
+	}
+	for _, prefix := range [...]string{attrStonePrefix, attrTabletPrefix} {
 		if name, found := strings.CutPrefix(codename, prefix); found {
-			return prefix == speedTabletPrefix || alchemyKind(name) != ""
+			return alchemyKind(name) != ""
 		}
 	}
 	for _, prefix := range [...]string{magicStonePrefix, magicTabletPrefix} {
