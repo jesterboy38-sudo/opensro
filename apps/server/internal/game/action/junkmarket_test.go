@@ -25,23 +25,23 @@ import (
 )
 
 const (
-	junkTestArrow = "ITEM_ETC_AMMO_ARROW_01"
-	junkTestStone = "ITEM_ETC_ARCHEMY_MAGICSTONE_STR_01"
-	junkTestLuck  = "ITEM_ETC_ARCHEMY_MAGICSTONE_LUCK_01"
-	junkTestGold  = int64(50_000_000)
-	// The shop prices of an arrow and of a stone.
-	junkTestArrowPrice = 2
-	junkTestStonePrice = 500
+	junkTestPebble = "ITEM_ETC_ARCHEMY_ATTRSTONE_PA_01"
+	junkTestStone  = "ITEM_ETC_ARCHEMY_MAGICSTONE_STR_01"
+	junkTestLuck   = "ITEM_ETC_ARCHEMY_MAGICSTONE_LUCK_01"
+	junkTestGold   = int64(50_000_000)
+	// The shop prices of an attribute stone and of a magic stone.
+	junkTestPebblePrice = 2
+	junkTestStonePrice  = 500
 	// What the free junk of the fixture is worth.
-	junkTestValue = 300*junkTestArrowPrice + 3*junkTestStonePrice
+	junkTestValue = 300*junkTestPebblePrice + 3*junkTestStonePrice
 )
 
 /*
 ================
 junkMarketFixture
 
-A character beside Gori, who also sells shares for gold, with two stacks of arrows, a stone, a Luck stone and
-a bound stack of arrows, in a shard whose market has just opened.
+A character beside Gori, who also sells shares for gold, with two stacks of attribute stones, a magic stone, a Luck stone and
+a bound stack of attribute stones, in a shard whose market has just opened.
 ================
 */
 func junkMarketFixture(t *testing.T) (*Runtime, *enterworld.Character, *store.Store) {
@@ -52,19 +52,19 @@ func junkMarketFixture(t *testing.T) (*Runtime, *enterworld.Character, *store.St
 			NativeFields: enterworld.NewNativeFields(map[string]float64{"sellPrice": price, "canSell": 1, "maxStack": 250})}
 		return items[code]
 	}
-	arrow := add(6201, junkTestArrow, [4]int64{3, 3, 4, 1}, junkTestArrowPrice)
+	pebble := add(6201, junkTestPebble, [4]int64{3, 3, 11, 2}, junkTestPebblePrice)
 	stone := add(6202, junkTestStone, [4]int64{3, 3, 11, 1}, junkTestStonePrice)
 	luck := add(6203, junkTestLuck, [4]int64{3, 3, 11, 1}, junkTestStonePrice)
 	row := func(slot int64, ref *enterworld.ItemRef, count int64) enterworld.InventoryRow {
 		return enterworld.InventoryRow{Slot: slot, RefObjID: ref.RefObjID, Codename: ref.Codename, TypeFlags: ref.TypeFlags(),
 			StackCount: count, VarianceBits: "0"}
 	}
-	bound := row(26, arrow, 100)
+	bound := row(26, pebble, 100)
 	bound.CharacterBound = true
 	seed, gold := testCharacter(), junkTestGold
 	seed.Gold = &gold
-	// Slot 7 is the worn quiver: arrows there are not in the bag.
-	seed.MissionInventory = []enterworld.InventoryRow{row(7, arrow, 250), row(21, arrow, 250), row(22, arrow, 50),
+	// Slot 7 is worn equipment: what lies there is not in the bag.
+	seed.MissionInventory = []enterworld.InventoryRow{row(7, pebble, 250), row(21, pebble, 250), row(22, pebble, 50),
 		row(23, stone, 3), row(24, luck, 1), bound}
 
 	authority, err := store.Open(t.TempDir(), store.Options{DefaultSkills: doorSkillSeeder})
@@ -198,6 +198,31 @@ func TestJunkMarketTradesAsQuoted(t *testing.T) {
 	}
 	if points := settled.View.Graph.Points; points[len(points)-1] != settled.View.Stocks[0].Price {
 		t.Fatalf("the graph ends at %d, the price is %d", points[len(points)-1], settled.View.Stocks[0].Price)
+	}
+}
+
+/*
+================
+TestJunkMarketRefusesShopGoods
+
+An item an NPC of the shard sells is not taken, whatever the currency; the
+rest of the bag still is.
+================
+*/
+func TestJunkMarketRefusesShopGoods(t *testing.T) {
+	t.Parallel()
+	const smithTab = 77
+	rt, c, _ := junkMarketFixture(t)
+	pebble, _ := rt.deps.ItemReferences().ItemRefByCodename(junkTestPebble)
+	rt.Commerce.Tabs = map[int32][]commerce.Offer{smithTab: {{Ref: pebble, Price: 2_000_000, Currency: commerce.PaymentHonor}}}
+	smith := rt.NpcRoster[0]
+	smith.Codename = "NPC_CH_SMITH"
+	smith.NpcTalkStoreGroups = []simulation.NpcTalkStoreGroup{{Tabs: []simulation.NpcTalkStoreTab{{TabID: smithTab}}}}
+	rt.NpcRoster = append(rt.NpcRoster, smith)
+	rows := len(c.MissionInventory)
+	settled, _ := junkSettle(t, rt, c, domain.JunkDeposit, 0)
+	if cost := settled.View.Stocks[0].Cost; cost != 3*junkTestStonePrice || len(c.MissionInventory) != rows-1 {
+		t.Fatalf("the deposit was worth %d and left %d of %d rows", cost, len(c.MissionInventory), rows)
 	}
 }
 

@@ -34,6 +34,7 @@ func TestJunkMarketTakesTheShippedJunk(t *testing.T) {
 	c := testCharacter()
 	rt, _ := newTestRuntime(c, items)
 	rt.Commerce = &commerce.Catalog{}
+	rt.JunkMarket = &JunkMarketDesk{}
 	taken := map[string]bool{}
 	for _, listed := range items.ItemCommandReferences() {
 		ref, ok := items.ItemRefByCodename(listed.Codename)
@@ -49,7 +50,7 @@ func TestJunkMarketTakesTheShippedJunk(t *testing.T) {
 		taken[ref.Codename] = true
 		t.Logf("%s %d", ref.Codename, value)
 	}
-	for _, codename := range []string{"ITEM_ETC_AMMO_ARROW_01", "ITEM_ETC_AMMO_BOLT_01", "ITEM_ETC_ARCHEMY_ATTRSTONE_PA_08", "ITEM_ETC_ARCHEMY_MAGICSTONE_STR_08"} {
+	for _, codename := range []string{"ITEM_ETC_ARCHEMY_ATTRSTONE_PA_08", "ITEM_ETC_ARCHEMY_MAGICSTONE_STR_08"} {
 		if !taken[codename] {
 			t.Errorf("%s is not taken", codename)
 		}

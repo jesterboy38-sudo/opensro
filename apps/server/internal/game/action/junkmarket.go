@@ -17,8 +17,9 @@ An order names a town, or the central market ("index") for all of them at
 once: a purchase is split evenly and a cash-out sells everything.
 
 A quote and a trade need Gori in reach. The curve is domain/junkmarket.go's,
-the list of junk game/junkmarket's, and the settlement one store transaction
-(data/store/junkmarket.go). The character is always the session's own; the
+the kinds of junk game/junkmarket's, and the settlement one store transaction
+(data/store/junkmarket.go). Nothing an NPC shop of this shard sells is taken
+(junkSoldInShops), so shares are earned with drops and never with bought goods. The character is always the session's own; the
 price, the junk's value and the fee are worked out here and never read from
 the request, which only repeats what the player agreed to.
 
@@ -34,6 +35,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"sync"
 
 	log "github.com/sirupsen/logrus"
 	"opensro.online/server/internal/domain"
@@ -100,11 +102,16 @@ type JunkMarketStore interface {
 /*
 ================
 JunkMarketDesk
+
+shopGoods names every item the shard's NPC shops sell. It is filled at the
+first use (junkSoldInShops), when the roster and the catalogue are complete.
 ================
 */
 type JunkMarketDesk struct {
-	Store JunkMarketStore
-	Rules junkmarket.Rules
+	Store     JunkMarketStore
+	Rules     junkmarket.Rules
+	shopOnce  sync.Once
+	shopGoods map[string]bool
 }
 
 /*
@@ -380,7 +387,7 @@ func (rt *Runtime) junkBrokerInReach(division string, c *enterworld.Character, g
 junkValue
 
 What a bag row is worth as junk, or ok false for a row the market
-does not take: a worn item, one that is bound, rented, earned or handed out
+does not take: an item the shops sell, a worn item, one that is bound, rented, earned or handed out
 free, and one a merchant would not pay for. The price is the merchant's own
 before any fortress tax, so every town's Gori pays the same.
 ================
@@ -400,11 +407,39 @@ func (rt *Runtime) junkValue(c *enterworld.Character, row enterworld.InventoryRo
 	if !found || ref == nil || rt.Commerce == nil || ref.RefObjID != row.RefObjID || !commerceSaleAdmitted(ref) {
 		return 0, false
 	}
+	if rt.junkSoldInShops(row.Codename) {
+		return 0, false
+	}
 	price, _, priced := rt.Commerce.SalePrices(ref, row.MagicOptions, commerce.Tax{})
 	if !priced || price < 1 || price > uint64(domain.JunkMaxPot/row.StackCount) {
 		return 0, false
 	}
 	return int64(price) * row.StackCount, true
+}
+
+/*
+================
+junkSoldInShops
+
+Whether any NPC of the shard sells the item, for whatever currency. It reads
+the shops' real stock, because an operator's settings add goods to it
+(SRO_SHOP_EXTRA_GOODS sells the degree 9 and 10 stones).
+================
+*/
+func (rt *Runtime) junkSoldInShops(codename string) bool {
+	desk := rt.JunkMarket
+	desk.shopOnce.Do(func() {
+		desk.shopGoods = map[string]bool{}
+		note := func(_ uint8, offer commerce.Offer) {
+			if offer.Ref != nil {
+				desk.shopGoods[offer.Ref.Codename] = true
+			}
+		}
+		for _, npc := range rt.NpcRoster {
+			rt.eachShopOffer(npc, note)
+		}
+	})
+	return desk.shopGoods[codename]
 }
 
 /*

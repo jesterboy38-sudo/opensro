@@ -60,13 +60,11 @@ const (
 	RangeWeek = "week"
 )
 
-// The item codenames that are junk. The starter kit's own arrows and bolts
-// end in _DEF and are not among them. The magic stones are the ones that
-// drop everywhere: Luck, Steady (SOLID), Immortal (ATHANASIA) and Astral are
-// left out, as players keep those.
+// The item codenames that can be junk; a shard takes only those its shops do
+// not sell (action/junkmarket.go). The magic stones are the ones that drop
+// everywhere: Luck, Steady (SOLID), Immortal (ATHANASIA) and Astral are left
+// out, as players keep those.
 const (
-	arrowCodename   = "ITEM_ETC_AMMO_ARROW_01"
-	boltCodename    = "ITEM_ETC_AMMO_BOLT_01"
 	attrStonePrefix = "ITEM_ETC_ARCHEMY_ATTRSTONE_"
 	magicPrefix     = "ITEM_ETC_ARCHEMY_MAGICSTONE_"
 )
@@ -236,12 +234,12 @@ func TownOf(npcCodename string) string {
 /*
 ================
 IsJunk
+
+Whether an item is of a kind the market takes. Arrows and bolts are not:
+every smith sells them.
 ================
 */
 func IsJunk(codename string) bool {
-	if codename == arrowCodename || codename == boltCodename {
-		return true
-	}
 	if name, found := strings.CutPrefix(codename, attrStonePrefix); found {
 		return stoneKind(name) != ""
 	}

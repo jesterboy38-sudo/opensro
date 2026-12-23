@@ -22,10 +22,8 @@ TestIsJunk
 func TestIsJunk(t *testing.T) {
 	t.Parallel()
 	for codename, want := range map[string]bool{
-		"ITEM_ETC_AMMO_ARROW_01":                     true,
-		"ITEM_ETC_AMMO_ARROW_01_DEF":                 false,
-		"ITEM_ETC_AMMO_BOLT_01":                      true,
-		"ITEM_ETC_AMMO_BOLT_01_DEF":                  false,
+		"ITEM_ETC_AMMO_ARROW_01":                     false,
+		"ITEM_ETC_AMMO_BOLT_01":                      false,
 		"ITEM_ETC_ARCHEMY_ATTRSTONE_PA_08":           true,
 		"ITEM_ETC_ARCHEMY_ATTRSTONE_PASTR_10":        true,
 		"ITEM_ETC_ARCHEMY_MAGICSTONE_STR_01":         true,
